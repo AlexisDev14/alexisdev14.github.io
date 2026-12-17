@@ -176,6 +176,7 @@ def main():
     for mots, debut, duree, yb, *num in blocs:
         if num and num[0] in questions:   # teaser : la grande question, tout le plan
             q = questions[num[0]]; q = q if isinstance(q, dict) else {'texte': q}
+            if not q.get('texte'): continue        # texte vide : rien (le plan porte déjà son titre à l'image, ex. la pancarte de intro3)
             lignes.append(f'Dialogue: 1,{ts(debut + q.get("de", 0))},{ts(debut + min(q.get("a", duree), duree) - 0.02)},Question,,0,0,0,,{{\\an5\\pos(540,{q.get("y", Q_Y)})\\fs{q.get("taille", Q_TAILLE)}'
                           f'\\fad(0,170)\\blur9\\fscx{LARGEUR - 40}\\fscy58\\t(0,200,\\blur0\\fscx{LARGEUR + 6}\\fscy106)\\t(200,300,\\fscx{LARGEUR}\\fscy100)}}'
                           + q['texte'])

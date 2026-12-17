@@ -18,6 +18,8 @@
 import json, math, os, subprocess, sys
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from enseignes import Titre, Pancarte, coller as coller_np
 
 ICI = os.path.dirname(os.path.abspath(__file__))
 W_, H_, FPS = 1080, 1920, 30
@@ -25,6 +27,7 @@ BH, CY = 626, 827
 YS = [7, 647, 1287]
 FOND = np.array([3, 10, 22], np.float32)
 OR = (201, 164, 68)
+TITRE_Y = {'etiquette': 96, 'marquee': 118, 'ruban': 92}   # centre du titre sous le haut de sa bande (px)
 SOMBRE = 0.42
 TITRE = 0.62        # toutes les cases sous le titre « Bouge pas, on y répond »
 ENTREE = 0.28          # s : glissement d'entrée d'une bande
@@ -246,6 +249,11 @@ def main():
     entree = [T[0] - 0.12, T[1], T[2]]; sens = [1, -1, 1]   # la bande 1 est déjà à moitié entrée sur la 1re image
     attente = Attente(bad)                  # 1 : arrive de la droite
     t_zoom = T[4] - ZOOM - 0.02
+    # enseignes (enseignes.py) : un titre par partie en haut à droite de sa bande, pancarte « Bouge pas… » qui descend des cintres
+    titres = [Titre(txt, style) for txt, style in cfg.get('titres', [])]
+    t_titre = [entree[k] + 0.26 for k in range(3)]
+    pan = Pancarte(cfg['pancarte']) if cfg.get('pancarte') else None
+    t_pan, t_pan_sortie = T[3] + 0.05, t_zoom - 0.12
     # --- encodeurs : un par plan
     enc, cur = None, 0
     bornes = [0, durs[1], durs[1] + durs[2], durs[1] + durs[2] + durs[3], total]
@@ -260,6 +268,7 @@ def main():
         t = f / FPS
         img = np.empty((H_, W_, 3), np.float32); img[:] = FOND
         z = smooth((t - t_zoom) / ZOOM)                                # 0 → 1 : agrandissement de la bande 1
+        poses = []                                                     # (bande, dx, y, lum, opacité du titre)
         # filets dorés (présents dès que la bande du dessous est entrée), poussés vers le bas par le zoom
         y_bas1 = YS[0] + BH + z * (H_ - YS[0] - BH)
         for k in (1, 2):
@@ -284,6 +293,7 @@ def main():
                 src = plein1[indice(len(plein1), ts)][ys:ys + h] * (1 - v) + suite[ys:ys + h] * v
                 img[yd:yd + h] = src * lum
                 bords(img, yd, h, math.sin(math.pi * z))
+                poses.append((0, 0, yd, lum, 1 - smooth(z * 2.5)))
                 continue
             y = YS[k] if k == 0 else int(round(YS[k] + z * (H_ - YS[0] - BH + 40)))
             if y >= H_: continue
@@ -291,10 +301,17 @@ def main():
             hh = min(BH, H_ - y)
             x0, x1 = max(0, dx), min(W_, W_ + dx)
             if x1 > x0: img[y:y + hh, x0:x1] = src[:hh, x0 - dx:x1 - dx]
+            poses.append((k, dx, y, lum, 1.0))
         if t_zoom - 0.5 <= t < t_zoom + 0.05: reflet(img, YS[0], (t - t_zoom + 0.5) / 0.55)
         for yy in (640, 1280):
             yy2 = int(round(yy + z * (H_ - YS[0] - BH + 40)))
             if yy2 < H_: img[yy2:yy2 + 3] = OR
+        if pan: pan.poser(img, t - t_pan, t - t_pan_sortie, partie='fond')          # cordes sous les titres
+        for k, dx, y, lum, al in poses:
+            if k < len(titres) and t >= t_titre[k] and al > 0.01:
+                tt = titres[k]; spr = tt.image(t - t_titre[k])
+                coller_np(img, spr, 1040 - tt.larg / 2 + dx, y + TITRE_Y[tt.style] + tt.dy, lum, al, (max(0, y), y + BH))
+        if pan: pan.poser(img, t - t_pan, t - t_pan_sortie, partie='corps')
         out = Image.fromarray(np.clip(img, 0, 255).astype(np.uint8)).convert('RGBA')
         for k in range(3):                                             # pastilles 1 2 3 : pop à l'entrée, s'effacent au zoom
             if t < entree[k] + 0.12 or z >= 1: continue
@@ -305,9 +322,9 @@ def main():
     enc.stdin.close(); enc.wait()
     # --- son de chaque plan : glissements d'entrée, éclat, zoom ; puis voix (mux de sfx_lib), planche, verifier
     sons = {1: "m.glisse(0.0, 0.26, 0.6, 0.0, db=-30)\nm.objet_pose(%.2f, 0.0, db=-30)\n" % max(0.0, 0.34 - deb[0]),
-            2: "m.glisse(0.0, 0.26, -0.6, 0.0, db=-30)\n",
-            3: "m.glisse(0.0, 0.26, 0.6, 0.0, db=-30)\n",
-            4: "m.apparition(0.12, 0.0, db=-31)\nm.glisse(%.2f, %.2f, 0.0, 0.0, db=-31)\n" % (t_zoom - T[3], t_zoom - T[3] + ZOOM)}
+            2: "m.glisse(0.0, 0.26, -0.6, 0.0, db=-30)\nm.apparition(0.30, 0.5, db=-31)\n",
+            3: "m.glisse(0.0, 0.26, 0.6, 0.0, db=-30)\nm.carillon(0.28, db=-29, pan=0.5)\n",
+            4: "m.apparition(0.12, 0.0, db=-33)\nm.decor_descend(0.05, 0.31, 0.0, db=-30)\nm.clac(0.31, -26)\nm.glisse(%.2f, %.2f, 0.0, 0.0, db=-31)\n" % (t_zoom - T[3], t_zoom - T[3] + ZOOM)}
     code = 0
     for n in (1, 2, 3, 4):
         d = os.path.join(W, 'intro', f'p{n}'); os.makedirs(d, exist_ok=True)
