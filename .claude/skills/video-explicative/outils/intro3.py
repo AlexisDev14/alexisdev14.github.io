@@ -67,17 +67,92 @@ def badges():
     return out
 
 
-def cases(bad):
-    """Cases 2 et 3 en attente : panneau bleu nuit, grand « ? » doré, pastille du numéro (annonce la suite, pas d'écran vide)."""
-    f = ImageFont.truetype(os.path.join(ICI, 'polices', 'InterDisplay-Black.otf'), 300)
-    out = {}
-    for k in (1, 2):
-        im = Image.new('RGBA', (W_, BH), (11, 26, 48, 255)); d = ImageDraw.Draw(im)
-        for i in range(0, W_ + BH, 46): d.line([(i, 0), (i - BH, BH)], fill=(16, 36, 64, 255), width=14)
-        w = d.textlength('?', font=f); d.text(((W_ - w) / 2, BH / 2 - 190), '?', font=f, fill=OR + (255,))
-        im.alpha_composite(bad[k].resize((112, 112)), (24, 20))
-        out[k] = np.asarray(im.convert('RGB'), np.float32)
-    return out
+class Attente:
+    """Cases 2 et 3 en attente (annoncent la suite, pas d'écran vide) : fond bleu nuit à rayures qui défilent, vignettage, filet
+    doré ; grand « ? » doré (dégradé, contour, ombre) qui naît en rebond, flotte, se balance, respire, s'impatiente quand la question
+    d'avant est posée, est traversé d'un reflet, entouré d'un halo qui pulse et d'étincelles qui scintillent ; éclate en pop quand
+    sa bande arrive."""
+    def __init__(self, bad):
+        from PIL import ImageFilter
+        self.bad = bad
+        st = Image.new('RGB', (W_ + 92, BH), (11, 26, 48)); d = ImageDraw.Draw(st)
+        for x in range(-BH, W_ + 92 + BH, 46): d.line([(x, 0), (x - BH, BH)], fill=(17, 38, 67), width=13)
+        self.rayures = np.asarray(st, np.float32)
+        yy, xx = np.mgrid[0:BH, 0:W_].astype(np.float32)
+        r = np.sqrt(((xx - W_ / 2) / (W_ / 2)) ** 2 + ((yy - BH / 2) / (BH / 2)) ** 2)
+        self.vignette = np.clip(1.08 - 0.42 * r ** 2, 0.55, 1.08)[..., None]
+        f = ImageFont.truetype(os.path.join(ICI, 'polices', 'InterDisplay-Black.otf'), 360)
+        G = 470
+        m = Image.new('L', (G, G), 0); ImageDraw.Draw(m).text((G / 2, G / 2 + 10), '?', font=f, anchor='mm', fill=255)
+        mc = Image.new('L', (G, G), 0); ImageDraw.Draw(mc).text((G / 2, G / 2 + 10), '?', font=f, anchor='mm', fill=255,
+                                                                  stroke_width=11, stroke_fill=255)
+        v = np.linspace(0, 1, G)[:, None] * np.ones((1, G))
+        haut, bas = np.array([250, 226, 150.]), np.array([176, 134, 40.])
+        grad = haut * (1 - v[..., None]) + bas * v[..., None]
+        a = np.asarray(m, np.float32) / 255; ac = np.asarray(mc, np.float32) / 255
+        rgb = grad * a[..., None] + np.array([6, 18, 38.]) * (1 - a[..., None])
+        self.glyphe_rgb, self.glyphe_a = rgb, ac                                   # « ? » doré + contour bleu nuit
+        self.ombre = np.asarray(mc.filter(ImageFilter.GaussianBlur(9)), np.float32) / 255
+        self.halo = np.asarray(mc.filter(ImageFilter.GaussianBlur(38)), np.float32) / 255
+        self.uv = np.mgrid[0:G, 0:G].astype(np.float32) / G                       # (v, u)
+        self.G = G
+        rng = np.random.default_rng(3)
+        self.etincelles = [(W_ / 2 + sx * rng.uniform(150, 360), BH / 2 + rng.uniform(-220, 220), rng.uniform(12, 26), rng.uniform(0, 6.3),
+                            rng.uniform(1.3, 2.4)) for sx in (-1, 1) for _ in range(6)]
+
+    def _glyphe(self, t, ph, reflet):
+        """« ? » RGBA (uint8) avec reflet, avant rotation."""
+        v, u = self.uv
+        c = ((t + ph) % 1.5) / 0.5                                              # passage du reflet : 0,5 s toutes les 1,5 s
+        lum = np.exp(-(((u + 0.45 * v) - (-0.3 + 1.9 * c)) / 0.07) ** 2) * (c < 1) * 0.85 * reflet
+        rgb = self.glyphe_rgb + (255 - self.glyphe_rgb) * lum[..., None]
+        out = np.dstack([np.clip(rgb, 0, 255), self.glyphe_a * 255]).astype(np.uint8)
+        return Image.fromarray(out, 'RGBA')
+
+    def image(self, k, t, ne, sort, impatient):
+        """Case k (1 ou 2) à l'instant t ; ne = naissance, sort = arrivée de sa bande, impatient = instant où la question d'avant est posée."""
+        ph = 0.37 * k
+        x0 = int((t * 38) % 46)
+        img = self.rayures[:, x0:x0 + W_] * self.vignette
+        a = t - ne
+        s0 = 0.0 if a <= 0 else ease_out_back(a / 0.4, 2.2)
+        e = 1.0 if t >= impatient else 0.35
+        q = min(max((t - sort) / 0.16, 0.0), 1.0)                                # éclat de sortie
+        ech = s0 * (1 + 0.045 * math.sin(2 * math.pi * 1.6 * t + ph)) * (1 + 0.4 * q)
+        alpha = 1 - q
+        ang = (5 + 6 * e) * math.sin(2 * math.pi * (0.7 + 0.5 * e) * t + ph)
+        saut = (8 + 16 * e) * abs(math.sin(math.pi * (1.0 + 0.9 * e) * t + ph))
+        cx, cy = W_ / 2, BH / 2 + 8 - saut
+        out = Image.fromarray(np.clip(img, 0, 255).astype(np.uint8)).convert('RGBA')
+        dr = ImageDraw.Draw(out)
+        dr.rectangle((10, 10, W_ - 11, BH - 11), outline=OR + (110,), width=3)
+        if ech > 0.02 and alpha > 0.01:
+            G = self.G; n = max(4, int(G * ech))
+            # halo doré qui pulse
+            hal = (self.halo * (0.55 + 0.2 * math.sin(2 * math.pi * 1.2 * t + ph)) * alpha * 255).astype(np.uint8)
+            h = Image.new('RGBA', (G, G), OR + (0,)); h.putalpha(Image.fromarray(hal))
+            h = h.resize((int(n * 1.25), int(n * 1.25)), Image.BILINEAR)
+            out.alpha_composite(h, (int(cx - h.width / 2), int(cy - h.height / 2)))
+            # ombre portée
+            o = Image.new('RGBA', (G, G), (0, 0, 0, 0)); o.putalpha(Image.fromarray((self.ombre * 150 * alpha).astype(np.uint8)))
+            o = o.resize((n, n), Image.BILINEAR).rotate(ang, Image.BICUBIC)
+            out.alpha_composite(o, (int(cx - n / 2 + 10), int(cy - n / 2 + 14 + saut * 0.5)))
+            g = self._glyphe(t, ph, 1.0).resize((n, n), Image.LANCZOS).rotate(ang, Image.BICUBIC)
+            if alpha < 1: g.putalpha(g.getchannel('A').point(lambda p: int(p * alpha)))
+            out.alpha_composite(g, (int(cx - n / 2), int(cy - n / 2)))
+        # étincelles (étoiles à 4 branches) qui scintillent autour du « ? »
+        if s0 > 0.4:
+            for (ex, ey, sz, eph, fr) in self.etincelles:
+                tw = max(0.0, math.sin(2 * math.pi * fr * t + eph)) ** 3 * min(1, s0) * alpha
+                if tw < 0.05: continue
+                r = sz * (0.5 + 0.5 * tw); r2 = r * 0.22
+                pts = [(ex, ey - r), (ex + r2, ey - r2), (ex + r, ey), (ex + r2, ey + r2), (ex, ey + r), (ex - r2, ey + r2), (ex - r, ey), (ex - r2, ey - r2)]
+                dr.polygon(pts, fill=(255, 238, 180, int(255 * tw)))
+        b = ease_out_back((t - ne - 0.1) / 0.3, 2.2) if t > ne + 0.1 else 0
+        if b > 0.02:
+            bb = self.bad[k].resize((max(2, int(112 * b)), max(2, int(112 * b))), Image.LANCZOS)
+            out.alpha_composite(bb, (int(80 - bb.width / 2), int(76 - bb.height / 2)))
+        return np.asarray(out.convert('RGB'), np.float32)
 
 
 def coller(img, badge, x, y, s):
@@ -118,7 +193,7 @@ def main():
     deb = [float(cfg['sources'][str(k)]) for k in (1, 2, 3)]
     bad = badges()
     entree = [T[0] - 0.12, T[1], T[2]]; sens = [1, -1, 1]   # la bande 1 est déjà à moitié entrée sur la 1re image
-    attente = cases(bad)                  # 1 : arrive de la droite
+    attente = Attente(bad)                  # 1 : arrive de la droite
     t_zoom = T[4] - ZOOM - 0.02
     # --- encodeurs : un par plan
     enc, cur = None, 0
@@ -137,7 +212,7 @@ def main():
         # filets dorés (présents dès que la bande du dessous est entrée), poussés vers le bas par le zoom
         y_bas1 = YS[0] + BH + z * (H_ - YS[0] - BH)
         for k in (1, 2):
-            if t < entree[k] + ENTREE: img[YS[k]:YS[k] + BH] = attente[k]
+            if t < entree[k] + ENTREE: img[YS[k]:YS[k] + BH] = attente.image(k, t, -0.2 + 0.08 * k, entree[k], entree[k - 1] + 0.3)
         for k in range(3):
             if t < entree[k]: continue
             u = ease_out_back((t - entree[k]) / ENTREE)
