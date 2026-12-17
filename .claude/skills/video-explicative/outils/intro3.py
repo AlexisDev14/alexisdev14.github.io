@@ -163,6 +163,48 @@ class Attente:
         return np.asarray(out.convert('RGB'), np.float32)
 
 
+def bords(img, yd, h, a):
+    """Arêtes d'une fenêtre qui se rétracte / s'agrandit : filet doré lumineux, halo doré vers l'intérieur, ombre vers l'extérieur."""
+    if a <= 0.01: return
+    o = np.array(OR, np.float32)
+    for ye, d in ((yd, -1), (yd + h - 1, 1)):
+        if ye < -40 or ye > H_ + 40: continue
+        for i in range(40):                                                     # ombre portée hors de la fenêtre
+            y = ye + d * (i + 1)
+            if 0 <= y < H_: img[y] *= 1 - 0.5 * a * (1 - i / 40) ** 2
+        for i in range(14):                                                     # halo doré dans la fenêtre
+            y = ye - d * i
+            if 0 <= y < H_: img[y] += (o * 0.55 + 60) * a * (1 - i / 14) ** 2
+        for i in range(4):                                                      # filet doré
+            y = ye - d * i
+            if 0 <= y < H_: img[y] = img[y] * (1 - a) + (o * 1.15) * a
+
+
+_UV = None
+def reflet(img, y0, pos, force=0.33):
+    """Reflet de lumière en biais sur une bande (y0 … y0 + BH) ; pos : 0 → 1 de gauche à droite."""
+    global _UV
+    if _UV is None: _UV = np.mgrid[0:BH, 0:W_].astype(np.float32); _UV = (_UV[1] / W_, _UV[0] / BH)
+    u, v = _UV
+    k = np.exp(-(((u + 0.3 * v) - (-0.35 + 1.7 * pos)) / 0.06) ** 2) * force
+    a, b = max(0, y0), min(H_, y0 + BH)
+    if b > a: img[a:b] += (255 - img[a:b]) * k[a - y0:b - y0, :, None]
+
+
+def eclat(out, cx, cy, u):
+    """Impact de tampon : onde dorée qui s'élargit et gerbe d'étincelles (u : 0 → 1)."""
+    if not 0 <= u < 1: return
+    d = ImageDraw.Draw(out)
+    R = 60 + 120 * (1 - (1 - u) ** 2); w = max(1, int(9 * (1 - u)))
+    d.ellipse((cx - R, cy - R, cx + R, cy + R), outline=OR + (int(230 * (1 - u)),), width=w)
+    for i in range(10):
+        an = math.radians(i * 36 + 15); dist = 70 + 150 * (1 - (1 - u) ** 2)
+        ex, ey = cx + math.cos(an) * dist, cy + math.sin(an) * dist
+        r = 15 * (1 - u) + 2; r2 = r * 0.25
+        d.polygon([(ex, ey - r), (ex + r2, ey - r2), (ex + r, ey), (ex + r2, ey + r2), (ex, ey + r), (ex - r2, ey + r2), (ex - r, ey), (ex - r2, ey - r2)],
+                  fill=(255, 236, 170, int(255 * (1 - u))))
+
+
 def coller(img, badge, x, y, s):
     if s <= 0.02: return
     b = badge.resize((max(2, int(112 * s)), max(2, int(112 * s))), Image.LANCZOS)
@@ -241,6 +283,7 @@ def main():
                 v = smooth((t - t_zoom) / (ZOOM * 0.6))
                 src = plein1[indice(len(plein1), ts)][ys:ys + h] * (1 - v) + suite[ys:ys + h] * v
                 img[yd:yd + h] = src * lum
+                bords(img, yd, h, math.sin(math.pi * z))
                 continue
             y = YS[k] if k == 0 else int(round(YS[k] + z * (H_ - YS[0] - BH + 40)))
             if y >= H_: continue
@@ -248,6 +291,7 @@ def main():
             hh = min(BH, H_ - y)
             x0, x1 = max(0, dx), min(W_, W_ + dx)
             if x1 > x0: img[y:y + hh, x0:x1] = src[:hh, x0 - dx:x1 - dx]
+        if t_zoom - 0.5 <= t < t_zoom + 0.05: reflet(img, YS[0], (t - t_zoom + 0.5) / 0.55)
         for yy in (640, 1280):
             yy2 = int(round(yy + z * (H_ - YS[0] - BH + 40)))
             if yy2 < H_: img[yy2:yy2 + 3] = OR

@@ -14,7 +14,7 @@ import json, math, os, subprocess, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np
 from PIL import Image, ImageDraw
-from intro3 import premiere, ICI, W_, H_, FPS, BH, CY, YS, FOND, OR, ease_out_back, smooth, lire, indice, badges
+from intro3 import premiere, bords, reflet, eclat, ICI, W_, H_, FPS, BH, CY, YS, FOND, OR, ease_out_back, smooth, lire, indice, badges
 
 RETRACT, ZOOM = 0.45, 0.5
 SOMBRE, TITRE = 0.42, 0.62          # case finie ; toutes les cases pendant le titre
@@ -77,11 +77,17 @@ def main():
             else: lum = 1.0 if n == K else SOMBRE
             if mode == 'fin': lum = lum + (1 - lum) * smooth((t - (D - 0.45)) / 0.3)
             lum = min(lum, 1 - (1 - TITRE) * titre) if not (n == fini and t < RETRACT) else lum
+            entre = 0.1 + 0.09 * [j for j in (1, 2, 3) if j != fini].index(n) if n != fini else 0   # glissement des autres cases
+            dx = 0
+            if n != fini:
+                if t < entre: continue
+                dx = int(round((1 if k % 2 == 0 else -1) * (1 - ease_out_back((t - entre) / 0.36, 1.3)) * W_))
             if n == K and mode == 'relance' and z > 0:         # agrandissement de la case K jusqu'au plein écran
                 lum = lum + (1 - lum) * smooth((t - t_zoom) / 0.2)
                 h = int(round(BH + z * (H_ - BH))); ys = int(round(CY * (1 - z))); yd = int(round(YS[k] * (1 - z)))
                 v = smooth((t - t_zoom) / (ZOOM * 0.6))
                 img[yd:yd + h] = (pleinK[indice(len(pleinK), ts)][ys:ys + h] * (1 - v) + suite[ys:ys + h] * v) * lum
+                bords(img, yd, h, math.sin(math.pi * z))
                 continue
             if n == fini and t < RETRACT:
                 continue                                       # dessinée plus bas (fenêtre qui se rétracte)
@@ -93,11 +99,14 @@ def main():
             if n == fini and t < RETRACT + 0.25:                # fondu fin d'anecdote → teaser
                 fin_b = der[CY:CY + BH]; u = smooth((t - RETRACT) / 0.25); src = fin_b * (1 - u) + src * u
             y0, y1 = max(0, y), min(H_, y + BH)
-            img[y0:y1] = src[y0 - y:y1 - y] * lum
+            x0, x1 = max(0, dx), min(W_, W_ + dx)
+            if x1 > x0: img[y0:y1, x0:x1] = src[y0 - y:y1 - y, x0 - dx:x1 - dx] * lum
+            if mode == 'relance' and n == K and t_zoom - 0.5 <= t < t_zoom + 0.05: reflet(img, y, (t - t_zoom + 0.5) / 0.55)
         if r < 1:                                              # la fin de l'anecdote se rétracte dans la case « fini »
             k = fini - 1
             h = int(round(H_ + r * (BH - H_))); ys = int(round(r * CY)); yd = int(round(r * YS[k]))
             img[yd:yd + h] = der[ys:ys + h]
+            bords(img, yd, h, math.sin(math.pi * min(1.0, r * 1.15)) if r > 0 else 0)
         for yy in (640, 1280):
             if mode == 'relance' and z > 0: continue
             img[yy:yy + 3] = img[yy:yy + 3] * (1 - r) + np.array(OR, np.float32) * r
@@ -107,19 +116,26 @@ def main():
             if mode == 'relance' and z > 0:
                 if n == K or z > 0.3: continue
             y = YS[k]
-            s = ease_out_back((t - 0.25) / 0.25, 2.0)
+            s = ease_out_back((t - (0.3 if n == fini else 0.42)) / 0.25, 2.0)
             if s > 0.02:
                 b = bad[k].resize((max(2, int(112 * s)), max(2, int(112 * s))), Image.LANCZOS)
                 out.alpha_composite(b, (int(80 - b.width / 2), int(y + 76 - b.height / 2)))
             fait = n < K if mode == 'relance' else True
             if fait:
-                c = ease_out_back((t - t_coche) / 0.3, 2.4) if n == fini else ease_out_back((t - 0.3) / 0.25, 2.0)
-                if c > 0.02:
+                if n == fini:                                  # coup de tampon : tombe de 2× en 0,14 s, onde et étincelles à l'impact
+                    q = (t - t_coche) / 0.14
+                    c = 0 if q < 0 else (2.0 - 1.0 * (q ** 2) if q < 1 else 1 + 0.08 * math.exp(-8 * (q - 1) * 0.14) * math.cos(30 * (q - 1) * 0.14))
+                    al = min(1.0, max(0.0, q * 1.5))
+                else:
+                    c = ease_out_back((t - 0.45) / 0.25, 2.0); al = 1.0
+                if c > 0.02 and al > 0.02:
                     cc = ch.resize((max(2, int(124 * c)), max(2, int(124 * c))), Image.LANCZOS)
+                    if al < 1: cc.putalpha(cc.getchannel('A').point(lambda p: int(p * al)))
                     out.alpha_composite(cc, (int(992 - cc.width / 2), int(y + 84 - cc.height / 2)))   # en haut à droite : jamais sous le titre central
+                if n == fini: eclat(out, 992, y + 84, (t - t_coche - 0.14) / 0.5)
         enc.stdin.write(out.convert('RGB').tobytes())
     enc.stdin.close(); enc.wait()
-    sons = ("m.glisse(0.0, %.2f, 0.0, 0.0, db=-31)\nm.objet_pose(%.2f, 0.4, db=-29)\n" % (RETRACT, t_coche)
+    sons = ("m.glisse(0.0, %.2f, 0.0, 0.0, db=-31)\nm.objet_pose(%.2f, 0.4, db=-31)\nm.carillon(%.2f, db=-33, pan=0.4)\n" % (RETRACT, t_coche + 0.14, t_coche + 0.16)
             + ("m.glisse(%.2f, %.2f, 0.0, 0.0, db=-31)\n" % (t_zoom, t_zoom + ZOOM) if mode == 'relance' else ""))
     subprocess.run(['/usr/bin/python3', '-c', "import sys; sys.path.insert(0, sys.argv[1]); from sfx_lib import Mix\nm = Mix(seed=%d)\n" % N
                     + sons + "m.write('sfx.wav')\n", ICI], cwd=pdir, check=True)

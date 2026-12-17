@@ -177,7 +177,7 @@ def main():
         if num and num[0] in questions:   # teaser : la grande question, tout le plan
             q = questions[num[0]]; q = q if isinstance(q, dict) else {'texte': q}
             lignes.append(f'Dialogue: 1,{ts(debut + q.get("de", 0))},{ts(debut + min(q.get("a", duree), duree) - 0.02)},Question,,0,0,0,,{{\\an5\\pos(540,{q.get("y", Q_Y)})\\fs{q.get("taille", Q_TAILLE)}'
-                          f'\\fscx{LARGEUR - 14}\\fscy86\\t(0,90,\\fscx{LARGEUR + 4}\\fscy104)\\t(90,150,\\fscx{LARGEUR}\\fscy100)}}'
+                          f'\\fad(0,170)\\blur9\\fscx{LARGEUR - 40}\\fscy58\\t(0,200,\\blur0\\fscx{LARGEUR + 6}\\fscy106)\\t(200,300,\\fscx{LARGEUR}\\fscy100)}}'
                           + q['texte'])
             continue
         groupes = grouper(mots)
