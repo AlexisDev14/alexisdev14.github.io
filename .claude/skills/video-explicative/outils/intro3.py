@@ -98,12 +98,12 @@ class Attente:
         self.G = G
         rng = np.random.default_rng(3)
         self.etincelles = [(W_ / 2 + sx * rng.uniform(150, 360), BH / 2 + rng.uniform(-220, 220), rng.uniform(12, 26), rng.uniform(0, 6.3),
-                            rng.uniform(1.3, 2.4)) for sx in (-1, 1) for _ in range(6)]
+                            rng.uniform(0.6, 1.1)) for sx in (-1, 1) for _ in range(6)]
 
     def _glyphe(self, t, ph, reflet):
         """« ? » RGBA (uint8) avec reflet, avant rotation."""
         v, u = self.uv
-        c = ((t + ph) % 1.5) / 0.5                                              # passage du reflet : 0,5 s toutes les 1,5 s
+        c = ((t + ph) % 2.4) / 0.8                                              # passage du reflet : 0,8 s toutes les 2,4 s
         lum = np.exp(-(((u + 0.45 * v) - (-0.3 + 1.9 * c)) / 0.07) ** 2) * (c < 1) * 0.85 * reflet
         rgb = self.glyphe_rgb + (255 - self.glyphe_rgb) * lum[..., None]
         out = np.dstack([np.clip(rgb, 0, 255), self.glyphe_a * 255]).astype(np.uint8)
@@ -118,10 +118,10 @@ class Attente:
         s0 = 0.0 if a <= 0 else ease_out_back(a / 0.4, 2.2)
         e = 1.0 if t >= impatient else 0.35
         q = min(max((t - sort) / 0.16, 0.0), 1.0)                                # éclat de sortie
-        ech = s0 * (1 + 0.045 * math.sin(2 * math.pi * 1.6 * t + ph)) * (1 + 0.4 * q)
+        ech = s0 * (1 + 0.03 * math.sin(2 * math.pi * 0.9 * t + ph)) * (1 + 0.4 * q)
         alpha = 1 - q
-        ang = (5 + 6 * e) * math.sin(2 * math.pi * (0.7 + 0.5 * e) * t + ph)
-        saut = (8 + 16 * e) * abs(math.sin(math.pi * (1.0 + 0.9 * e) * t + ph))
+        ang = (3 + 2.5 * e) * math.sin(2 * math.pi * (0.45 + 0.15 * e) * t + ph)
+        saut = (5 + 6 * e) * abs(math.sin(math.pi * (0.7 + 0.25 * e) * t + ph))
         cx, cy = W_ / 2, BH / 2 + 8 - saut
         out = Image.fromarray(np.clip(img, 0, 255).astype(np.uint8)).convert('RGBA')
         dr = ImageDraw.Draw(out)
@@ -129,7 +129,7 @@ class Attente:
         if ech > 0.02 and alpha > 0.01:
             G = self.G; n = max(4, int(G * ech))
             # halo doré qui pulse
-            hal = (self.halo * (0.55 + 0.2 * math.sin(2 * math.pi * 1.2 * t + ph)) * alpha * 255).astype(np.uint8)
+            hal = (self.halo * (0.55 + 0.12 * math.sin(2 * math.pi * 0.7 * t + ph)) * alpha * 255).astype(np.uint8)
             h = Image.new('RGBA', (G, G), OR + (0,)); h.putalpha(Image.fromarray(hal))
             h = h.resize((int(n * 1.25), int(n * 1.25)), Image.BILINEAR)
             out.alpha_composite(h, (int(cx - h.width / 2), int(cy - h.height / 2)))
@@ -262,6 +262,8 @@ def main():
         subprocess.run(['/usr/bin/python3', '-c', "import sys; sys.path.insert(0, sys.argv[1]); from sfx_lib import mux; mux(*sys.argv[2:])", ICI,
                         os.path.join(v, f'p{n}_intro.mp4'), os.path.join(d, 'sfx.wav'), os.path.join(v, f'p{n}_final.mp4'),
                         os.path.join(W, 'voix', f'p{n}.mp3')], cwd=d, check=True)
+        os.makedirs(os.path.join(W, f'p{n}'), exist_ok=True)                       # duree.json du plan, lu par verifier.sh
+        subprocess.run(['python3', '-I', os.path.join(ICI, 'duree.py'), W, os.path.join(W, f'p{n}'), f'p{n}'], capture_output=True, check=True)
         r = subprocess.run([os.path.join(ICI, 'verifier.sh'), os.path.join(v, f'p{n}_final.mp4')], cwd=d, capture_output=True, text=True)
         print(f'p{n} :', ' | '.join(l for l in r.stdout.splitlines() if not l.startswith('OK')) or 'verifier OK'); code |= r.returncode
     sys.exit(code)
