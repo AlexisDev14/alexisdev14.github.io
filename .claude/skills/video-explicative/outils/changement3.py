@@ -1,7 +1,7 @@
 #!/usr/bin/python3
 """Format « 3 faits » : plan de RELANCE en « changement à vue » entre deux anecdotes (choix d'Alexis, 17/12/2026).
 
-  /usr/bin/python3 -I changement3.py <travail> <N> --depuis P --actif K [--duree 3.6] [--voix 0.75]
+  /usr/bin/python3 -I changement3.py <travail> <N> --depuis P --actif K [--duree 3.0] [--voix 0.62]
 
 Le rideau reste ouvert, comme au théâtre :
   - la caméra recule doucement du cadrage de la fin de pP au cadrage du début de pN+1 (le cadre de scène ne saute jamais) ;
@@ -84,7 +84,7 @@ def main():
     W, N = os.path.abspath(a[0]), int(a[1])
     opt = dict(zip(a[2::2], a[3::2]))
     P, K = int(opt['--depuis']), int(opt['--actif'])
-    D = float(opt.get('--duree', 3.6)); VX = float(opt.get('--voix', 0.75))
+    D = float(opt.get('--duree', 3.0)); VX = float(opt.get('--voix', 0.62))
     q = json.load(open(os.path.join(W, 'questions.json')))[str(N)]
     replique = q['replique'] if isinstance(q, dict) and 'replique' in q else (q['texte'] if isinstance(q, dict) else q)
     lignes = [l.strip() for l in replique.replace('\\N', '\n').split('\n') if l.strip()]
@@ -134,9 +134,10 @@ def main():
     pan = Pancarte(lignes, largeur=780, hauteur=210 if len(lignes) == 1 else 300)
     bad = badges(); ch = coche().resize((64, 64), Image.LANCZOS)
     # --- calendrier (s)
-    T_CAM = (0.10, 1.30); T_NOIR = (0.10, 0.85); T_RALLUME = (D - 1.15, D - 0.45)
-    T_MONTE = (0.35, 1.65); T_DESCEND = (1.40, D - 0.75)
-    T_PAN, T_PAN_SORT = 0.40, D - 1.25; T_COCHE = 1.30
+    ech = D / 3.6                                                 # minutage écrit pour 3,6 s, mis à l'échelle de --duree
+    T_CAM = (0.10 * ech, 1.30 * ech); T_NOIR = (0.10 * ech, 0.85 * ech); T_RALLUME = (D - 1.15 * ech, D - 0.45 * ech)
+    T_MONTE = (0.35 * ech, 1.65 * ech); T_DESCEND = (1.40 * ech, D - 0.75 * ech)
+    T_PAN, T_PAN_SORT = 0.40 * ech, D - 1.25 * ech; T_COCHE = 1.30 * ech
     enc = subprocess.Popen(['ffmpeg', '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{W_}x{H_}', '-r', '30', '-i', '-',
                             '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '17', '-preset', 'medium', '-movflags', '+faststart',
                             os.path.join(W, 'out', f'p{N}', f'p{N}.mp4')], stdin=subprocess.PIPE)
@@ -166,7 +167,7 @@ def main():
         img[yb:] *= l_fr; img[:yb, :x0] *= l_fr; img[:yb, x1:] *= l_fr
         a0 = 1 - smooth((t - 0.04) / 0.3)                       # départ : exactement la dernière image de pP
         if a0 > 0: img = img * (1 - a0 * cov[..., None]) + Ac.astype(np.float32) * (a0 * cov[..., None])
-        a1 = smooth((t - (D - 0.55)) / 0.3)                     # arrivée : la première image de pN+1
+        a1 = smooth((t - (D - 0.55 * ech)) / (0.3 * ech))                     # arrivée : la première image de pN+1
         if a1 > 0: img = img * (1 - a1) + Bc.astype(np.float32) * a1
         c = doux((t - T_CAM[0]) / (T_CAM[1] - T_CAM[0]))
         cs, cdx, cdy = [p0 + (p1 - p0) * c for p0, p1 in zip(cam0, cam1)]
