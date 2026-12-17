@@ -17,6 +17,10 @@ Ouvert le 17/12/2026. Ce recueil est la référence du nouveau format. On le com
 | Matière | On recycle d'abord **les vidéos de marionnettes livrées mais jamais publiées** (§5), compactées. On peut aussi choisir un nouveau sujet en base, selon la méthode habituelle (SKILL.md, étape 1). |
 | Teasers | **Voix + texte** : la voix pose la question pendant qu'elle s'affiche en gros. |
 | Rythme du début | Teasers de **3 s + 3 s + 3 s**, puis « Bouge pas, on y répond » en **2 s**. Le récap vertical des 3 visuels apparaît pendant ces 2 s. |
+| 1re vidéo | « 3 légendes que le marketing vous a vendues » : **Black Friday → Michael Jackson → Père Noël** (le saint-bernard, refusé par Alexis, est remplacé par Black Friday). |
+| Ton | **Rompre avec le style lent des marionnettes** : un récit percutant, au présent, en phrases courtes (5 à 20 mots), voix ElevenLabs à la vitesse **1,1**. On garde le design des marionnettes. La règle « une phrase d'un ou deux mots » des vidéos de 60 s ne s'applique pas ici. |
+| Découpe | **Un plan par phrase ou presque** (1,5 à 9 s), coupes franches, pas de rideau. Un geste de 0,2 à 0,3 s par mot-clé ; une « poussée de cadre » (zoom 1,00 → 1,08 en 0,25 s) sur chaque chute. |
+| Relances | « **On enchaîne !** » avant l'anecdote 2, « **Et la dernière !** » avant l'anecdote 3 (validées par Alexis). Fin : « Alors… combien sur trois ? ». |
 
 ## 3. Déroulé
 
@@ -27,9 +31,9 @@ Ouvert le 17/12/2026. Ce recueil est la référence du nouveau format. On le com
 | 6–9 s | Teaser 3 | Question 3 | Visuel du fait 3. Grosse question 3. |
 | 9–11 s | Bouge pas | « Bouge pas, on y répond. » | Fondu court (0,3 s) vers le **triptyque** : les 3 visuels animés empilés, fait 1 en haut, 2 au milieu, 3 en bas. |
 | 11–56 s | Anecdote 1 | Au plus 45 s, environ 110 mots | Plans de marionnettes plein cadre. |
-| ≈ 2 s | Relance | « Deuxième question… » (3 mots) | Triptyque, case 1 éteinte avec une coche, case 2 qui s'allume. |
+| ≈ 1,5 s | Relance | « On enchaîne ! » | Triptyque, case 1 éteinte avec une coche, case 2 qui s'allume. |
 | ≤ 45 s | Anecdote 2 | | |
-| ≈ 2 s | Relance | « Et la dernière… » | Triptyque, case 3 qui s'allume. |
+| ≈ 1,5 s | Relance | « Et la dernière ! » | Triptyque, case 3 qui s'allume. |
 | ≤ 45 s | Anecdote 3 | | |
 | ≈ 5 s | Conclusion Clark | « Ces trois questions sont dans Clark. Vous en auriez eu combien ? » | Triptyque avec les 3 cases cochées, puis le carton Clark. |
 
@@ -105,7 +109,13 @@ Relevé BO `video_slots` du 17/12/2026, en lecture seule : sujets sans date de p
 
 ## 6. Production : ce qui change dans les outils
 
-À construire avant la 1re vidéo, puis à valider sur elle.
+**Fait pour la 1re vidéo (17/12/2026)** — chaque paragraphe de `voix.txt` est un plan global `pN` (28 pour la 1re vidéo), si bien que `assembler.sh` et `soustitres.py` marchent sans changement :
+- `outils/voix3.py <travail> [--vitesse 1.1]` : un seul appel ElevenLabs (vitesse réglée), découpe par paragraphe, puis complète chaque `pN.mp3` de silence jusqu'au minimum de son type lu dans `plans.json` (`{"plans":[{"n":1,"type":"teaser","min":3.0}, …]}`) ; `--durees` réapplique les minimums sans appel.
+- Teasers p1–p3 : de vrais petits plans de marionnettes, en action dès la 1re image ; la zone y 230–680 reste dégagée pour la grosse question ; l'action lisible tient dans la bande y 827–1453 (reprise par le triptyque).
+- `outils/triptyque.py <travail> <N> --mode bp|relance|fin [--actif K] [--fondu 3]` : plans BP, relances et fin, à partir des rendus muets `out/p1..p3/pN.mp4`.
+- `soustitres.py … --questions questions.json` : la grosse question remplace les sous-titres sur les teasers. Sur les plans triptyque, placer les sous-titres sur un filet doré avec `--y-plan`.
+
+Le plan d'origine ci-dessous reste pour mémoire.
 
 1. **Voix** : un seul appel ElevenLabs, avec un paragraphe par bloc : T1, T2, T3, BP, A1-1…A1-4, R2, A2-1…, R3, A3-1…, C.
    - `voix.py` découpe par paragraphe, comme il le fait déjà par plan : chaque bloc devient un « plan » avec ses mots minutés.
@@ -133,5 +143,5 @@ Relevé BO `video_slots` du 17/12/2026, en lecture seule : sujets sans date de p
 
 ## 8. Questions ouvertes
 
-- Quel triplet pour la 1re vidéo ? Recommandé : « 3 choses que tout le monde croit… et c'est faux », à sortir avant Noël.
+- ~~Quel triplet pour la 1re vidéo ?~~ Tranché le 17/12/2026 (§2).
 - Faut-il ajouter un compteur discret (« 1/3 », « 2/3 ») en haut pendant les anecdotes ? Ce serait une seconde exception au « aucun texte » ; à trancher après la 1re vidéo.

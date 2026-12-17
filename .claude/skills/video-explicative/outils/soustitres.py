@@ -2,6 +2,8 @@
 # Sous-titres animés, calés mot à mot sur la voix, incrustés dans la vidéo complète.
 #   python3 -I soustitres.py <travail> <video_complete.mp4> <sortie.mp4> [--y 1500] [--x 500] [--y-plan 7:1390]   (--theme accepté et ignoré)
 #     --y-plan N:Y[,N:Y…] : hauteur propre à un plan (ex. un objet clé posé sur le plancher, sous les sous-titres) ; les autres gardent --y
+#     --questions <q.json> : {"N": "LIGNE 1\\NLIGNE 2", …} — format « 3 faits » (FORMAT-3-FAITS.md) : sur le plan N (un teaser), une grande
+#       question fixe (110 px, 2 lignes au plus, y ≈ 420, bleu Clark contour blanc, pop de 0,15 s) remplace les sous-titres mot à mot
 #   python3 -I soustitres.py <travail> <montage_sans_sous_titres.mp4> <sortie.mp4> --global <montage.json>   (montage Canva refait par
 #     reconstruire.py : instants des mots de mots_whisper.py sur toute la vidéo ; script.txt en autant de paragraphes que voulu)
 #
@@ -34,6 +36,7 @@ def degrade(k):
     a, b = BLEU_DEBUT.lstrip('#'), BLEU_FIN.lstrip('#')
     return '#' + ''.join(f'{round(int(a[i:i + 2], 16) * (1 - k) + int(b[i:i + 2], 16) * k):02X}' for i in (0, 2, 4))
 TAILLE, TAILLE_CHUTE = 70, 78
+Q_TAILLE, Q_Y = 110, 420     # grande question des teasers (--questions)
 LARGEUR = 92                   # % : lettres un peu resserrées (le texte ne doit pas s'étaler)
 MAX_MOTS, MAX_LETTRES, PAUSE = 3, 14, 0.35
 PETITS = {'le', 'la', 'les', 'l', 'un', 'une', 'de', 'du', 'des', 'd', 'à', 'au', 'aux', 'en', 'et', 'ce', 'ces', 'ses', 'sa', 'son',
@@ -140,10 +143,11 @@ def nettoyer(w):
 
 def main():
     a = sys.argv[1:]
-    opt = {k: a[a.index(k) + 1] for k in ('--theme', '--y', '--x', '--global', '--y-plan') if k in a}
+    opt = {k: a[a.index(k) + 1] for k in ('--theme', '--y', '--x', '--global', '--y-plan', '--questions') if k in a}
     travail, entree, sortie = [x for i, x in enumerate(a) if not x.startswith('--') and (i == 0 or a[i - 1] not in opt)][:3]
     y = int(opt.get('--y', 1500)); x = int(opt.get('--x', 500))
     y_plan = {int(n): int(v) for n, v in (c.split(':') for c in opt['--y-plan'].split(','))} if '--y-plan' in opt else {}
+    questions = {int(n): q for n, q in json.load(open(opt['--questions'], encoding='utf-8')).items()} if '--questions' in opt else {}
     src = os.path.join(travail, 'script.txt')
     if not os.path.exists(src):
         src = os.path.join(travail, 'voix.txt'); print('NOTE : pas de script.txt, texte de voix.txt (nombres en lettres)')
@@ -167,9 +171,14 @@ def main():
             duree = float(subprocess.run(['ffprobe', '-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=duration',
                                           '-of', 'csv=p=0', os.path.join(travail, 'out', f'p{n}', f'p{n}_final.mp4')],
                                          capture_output=True, text=True, check=True).stdout)
-            blocs.append(([(w, debut + t0, debut + t1) for w, (t0, t1) in zip(plans[n - 1], temps)], debut, duree, y_plan.get(n, y))); debut += duree
+            blocs.append(([(w, debut + t0, debut + t1) for w, (t0, t1) in zip(plans[n - 1], temps)], debut, duree, y_plan.get(n, y), n)); debut += duree
     lignes = []
-    for mots, debut, duree, yb in blocs:
+    for mots, debut, duree, yb, *num in blocs:
+        if num and num[0] in questions:   # teaser : la grande question, tout le plan
+            lignes.append(f'Dialogue: 1,{ts(debut)},{ts(debut + duree - 0.02)},Question,,0,0,0,,{{\\an5\\pos(540,{Q_Y})'
+                          f'\\fscx{LARGEUR - 14}\\fscy86\\t(0,90,\\fscx{LARGEUR + 4}\\fscy104)\\t(90,150,\\fscx{LARGEUR}\\fscy100)}}'
+                          + questions[num[0]])
+            continue
         groupes = grouper(mots)
         for gi, g in enumerate(groupes):
             fin_g = groupes[gi + 1][0][1] if gi + 1 < len(groupes) else min(g[-1][2] + 0.6, debut + duree)
@@ -198,6 +207,7 @@ ScaledBorderAndShadow: yes
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Question,Inter Display Black,{Q_TAILLE},{ass_couleur(BLEU_DEBUT)},{ass_couleur(BLEU_DEBUT)},{ass_couleur(BLANC)},&H78000000&,0,0,0,0,100,100,2,0,1,9,5,5,40,40,0,1
 Style: Mot,Inter Display Black,{TAILLE},{ass_couleur(BLANC)},{ass_couleur(BLANC)},{ass_couleur(CONTOUR)},&H96000000&,0,0,0,0,100,100,3,0,1,6,3,5,60,60,0,1
 
 [Events]
