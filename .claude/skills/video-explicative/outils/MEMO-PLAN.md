@@ -52,6 +52,11 @@ Ce mémo remplace la lecture complète de `CHARTE.md`, `API.md` et des exemples.
 - Un voyage (trajet, course, traversée) se montre par des paysages qui défilent (toile panoramique), pas devant un seul décor.
 - Un personnage garde la même tenue toute la vidéo ; coude toujours sous la ligne épaule–main quand il écrit, tend ou tient (sinon l'autre `bendSign` de `M.ik`).
 
+- Jamais de fondu (transparence) sur une marionnette pour changer de posture : double translucide (mots croisés p4). Journal ou feuille tenu : la main entoure le bord, jamais un poing posé à côté (p1, p7).
+- Aucun bras (geste, jet, réaction) qui va vers le visage ou la poitrine d'un autre personnage : un objet jeté part vers le bas ou le vide, un objet posé sur une tête passe par-dessus ; fumée et objets du gag naissent de leur vraie source, sur un fond contrasté (CHARTE §8, leçons Black Friday).
+
+- De profil, jamais d'avant-bras en travers du visage (mains sur les oreilles, main au casque) ni de mains jointes à la poitrine : lu « il se cache / pleure / prie » ; le bruit = recul du buste, mains agrippées ; la joie = sourire, bras bas (leçon Chewbacca).
+
 ## 6. Bruitages (`mixage.py`)
 - Garder `m.rideau_conduite()` (son du rideau automatique). **Au moins une ambiance du lieu** très basse sur tout le plan (`m.ambiance('interieur' | 'machine' | 'horloge' | 'feu' | 'eau' | 'vent' | 'ressac' | …)` ; `Mix.verifier()` signale son absence), plus les actions **visibles**, 3 à 8 par plan, préréglages calibrés (ne pas monter les niveaux). **`python3 -I OUTILS/sfx_lib.py --aide`** donne en 17 lignes tous les préréglages, leurs paramètres et la structure de `mixage.py` : ne lis pas `sfx_lib.py`.
 - Aucun début de son dans un mot-clé (`ATTENTION` de `Mix.verifier()`) : décaler juste après. Faune lointaine muette.
@@ -67,3 +72,4 @@ Ce mémo remplace la lecture complète de `CHARTE.md`, `API.md` et des exemples.
    - `sauts.py` « fond nu visible » : du noir pur sur scène (décor absent ou trop court) : ajoute ou élargis le décor. Seule exception : une scène de nuit voulue.
    - `raccord.sh` « raccord pN-1 → pN » et sa ligne `fluidite.py` « coupe pN-1 → pN » (ÉCHEC = saut d'image à la coupe : pose, objet, décor ou lumière qui change d'un coup ; la zone est donnée) : ouvre `out/pN/raccord.png` (fin du plan précédent | ton image 0 | différence ×5), aligne ton image 0 sur `M.RACC` (positions, poses, objets, `spot`) et passe tes balancements d'ambiance en `M.tg(t)`, jusqu'à OK. Jamais justifiée : elle se corrige.
 6. Sauts voulus : un geste discret prévu (objet posé, chapeau soulevé, couvercle qui claque) fait un « saut » d'une image à l'autre : déclare son instant dans `TL.SAUTS = [ … ];` (timeline.js) pour que `sauts.py` ne le signale pas ; tout autre saut se corrige.
+- Piège du kit : `M.flamme`, `M.fumee`, `M.pendule` remplacent `x: 0` / `y: 0` par 540 / 800 (`o.x || 540`) : dans un repère local translaté, passer `x: 0.001` (Fête des Lumières : flammes des lumignons hors champ).

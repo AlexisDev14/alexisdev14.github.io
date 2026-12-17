@@ -132,9 +132,59 @@
 - Rideau qui ne se ferme pas complètement (`demi` pour une ellipse de temps, paris-brest) → fermeture complète (`change`), jolie et satisfaisante (§5).
 - Changement de lieu par la machinerie entre deux lieux différents (tulipomanie p6 : la taverne monte aux cintres et laisse place aux champs) → deux lieux différents = `change` au rideau ; la machinerie seulement pour changer de décor dans le même lieu ou faire apparaître un élément.
 
+- Objet de décor juste derrière le dos d'un personnage (extincteur rouge, panneau ovale) → il se lit comme un sac à dos ou un badge porté ; et objet tenu devant la zone du gag (plateau garni devant le ventre mesuré) → le gag disparaît. Décaler l'un ou l'autre de ≥ 120 px, dégager la zone du gag (leçon Ronald, relecture).
+- Personnage qui se tient juste devant une caméra ou une machine, mains dessus → il passe pour son opérateur : laisser un vide net entre lui et l'objet d'un autre (leçon Ronald, relecture).
+- Animal qui « retrouve » quelqu'un mais creuse à 300 px de lui, sauvé qui émerge caché derrière un autre personnage (saint-bernard p3) → le chien creuse AU PIED de la cachette, tête contre elle, et la personne sort juste devant sa tête, sans personne entre eux ni devant.
+- Défilé de figurants en silhouettes pâles sans détail (« des i ou des quilles », saint-bernard p4, relecture : grave) → ombres chinoises FONCÉES, chacune différente (coiffe, cape, sac, bâton, enfant), tête, manteau et jambes qui marchent, espacées, au-dessus des têtes et derrière personne.
+- Personnage dessiné dans une vignette dont la tête dépasse de l'ovale (Landseer, saint-bernard p5) → toute la tête et le visage dans l'ovale ; ce qu'il peint ou écrit se voit en petit dans la vignette.
+- État physique clé (gel, rougeur) rendu par une simple nuance du visage, invisible sur téléphone (saint-bernard p6) → teinte franche sur toute la marionnette, givre, buée, tremblement : le contraste avec l'état précédent saute aux yeux.
+
+- Haussement d'épaules joué de profil (Cocotte-Minute p1, deux essais) → illisible (« il mange », « il présente ») ; dire l'indifférence ou l'ignorance par une action : il se détourne et retourne à son ouvrage (relecture Cocotte-Minute).
+- Petit objet clé d'un mot-clé posé sur un meuble dès l'image 0 (soupape sur la table) → il surgit à la coupe et se voit avant son mot : le faire sortir d'une poche ou d'un coffret sur son mot, et le dessiner ≥ 120 px (levier ≈ 150 px), jet ou effet du gag nettement plus grand que l'effet ordinaire (relecture Cocotte-Minute p3).
+
+- Chute « volontaire » (se laisser tomber, abandonner) jouée raide en 1–2 images puis immobile → se lit « évanoui » ou « mort » ; la jouer lente et par étapes (s'asseoir, s'allonger en arrière), puis un signe de vie (bras levé qui retombe mollement) (relecture Drap d'Or p6).
+- Personnage qui garde le bras tendu vers l'objet tenu par un autre (coupe d'Henri) → on croit qu'il veut le prendre ; une surenchère se joue sans viser l'autre : bras en V vers le haut, objet montré sur soi (relecture Drap d'Or p3).
+
+- Animaux dans une cage à barreaux (montgolfière p4) → têtes brouillées derrière les barreaux, gag illisible sur téléphone ; les dessiner DEVANT les barreaux, perchés sur le bord, chacun ≥ 130 px ; un couvercle ouvert dressé se lit comme une plume ou une aile dorée : le poser à plat au sol (relecture montgolfière).
+- Objet couvert d'un drap plat inscrit dans son cadre (cage du plan 1) → se lit comme une tête de lit ou un placard ; le drap est jeté PAR-DESSUS, épouse la forme et retombe en plis, la base reconnaissable (osier) reste visible.
+- Torche de paille dessinée en ovale lisse au bout d'un manche → raquette ou louche ; une botte de brins ébouriffés, liée de ficelles, plus large que le manche.
+- « Ils cousent » joué avec une feuille tenue devant le ventre, loin de l'objet → incompréhensible ; la feuille est plaquée SUR l'objet et la main tire un long fil visible, points qui apparaissent (relecture montgolfière p2).
+- Action lointaine clé (petit ballon qui se pose au loin) réduite à 60 px derrière un décor → invisible ; ≥ 120 px, zone dégagée, rien devant.
+
+- Étendard ou enseigne romaine marqué de barres « III » → se lit comme un chiffre romain, donc du texte ; motifs sans trait droit répété : couronne, disque, croissant (relecture Panem p4, grave).
+- Chars de course qui roulent à hauteur des pieds de la foule (quadriges « dans » les spectateurs du premier gradin) → l'arène se montre en contrebas, séparée du gradin, chars plus bas et plus petits, aucun recouvrement des corps (relecture Panem p4, grave).
+- Colère jouée « mains jointes devant la poitrine » → se lit « prière » ou « garde de boxeur » ; poings serrés levés AU-DESSUS des épaules, sourcils froncés, menton en avant (Panem p1).
+
+- Objet clé d'une matière inconnue du public (caoutchouc brut, cube de gomme, gomme mie de pain) dessiné rond, brun ou gris, plus gros qu'une tête → il se lit comme ce qui lui ressemble dans la scène (petit pain, seau, galet, souris) ; lui donner une forme qui ne ressemble à rien d'autre du plan (bloc sombre luisant aux bords bosselés, cube de 3/4 à faces nettes), une couleur différente des voisins, une taille ≤ la tête, et MONTRER SON USAGE (il efface un trait) (relecture gomme p3, p5, p6).
+
+- Petit objet lumineux clé (lumignon, bougie) dessiné plus large que la tête du personnage → il se lit « seau » ou « lanterne », et posé il bouche une fenêtre comme une vitre allumée ; même taille tenu et posé, ≈ la hauteur de la tête, flamme bien au-dessus du bord (Fête des Lumières p1, p5).
+- Personnage qui chante joué en marchant, dos tourné ou main tendue vers un autre → « il parle » ; arrêtés, en groupe, bouche franchement ronde, menton levé, un geste différent chacun, aucune main tendue vers quelqu'un (Fête des Lumières p5).
+- Accessoire qui s'efface par fondu au lieu d'être emporté (bâche tirée qui disparaît) ou qui flotte au-dessus des mains → il reste tenu, puis tombe et reste là où on le lâche (relecture Fête des Lumières p2).
+
+- Objet brandi par la main ARRIÈRE de profil (botte de dynamite levée au-dessus de la tête) → le bras passe derrière la tête et l'objet semble léviter ; le brandir de la main AVANT, coude plié vers l'avant et le bas, objet devant la poitrine, avant-bras et poing entiers (Nobel p2, deux corrections).
+- Écrin ou objet tenu à deux mains trop grand (disque d'or qui couvre buste et menton) → on croit qu'elle tient un tableau ; tenu bas à la taille, ≤ la largeur du torse, visage et cou dégagés (Nobel p1).
+
+- Personnages à moins de 130 px qui gesticulent (héros face à face poings levés, avant-bras qui balance jusqu'au cou du voisin, héroïne aux bras tendus entre deux autres) → se lit « bagarre » ou « agression » ; ≥ 160 px entre voisins, deux frimeurs dos à dos, aucun bras qui atteint un autre personnage (relecture Wonder Woman p4, p5, grave).
+- Objet tenu par la main ARRIÈRE dont l'avant-bras est caché par le torse (poire, pile de fascicules) → l'objet semble flotter ; le tenir de la main avant, ou le poser (relecture Wonder Woman p2, p4).
+
+- Personnage qui passe d'assis à debout par un fondu enchaîné (mots croisés p4 : double translucide du personnage et de son livre pendant 0,3 s) → aucun fondu de marionnette : le personnage garde sa posture tout le plan, ou se lève par étapes de pose, jamais par transparence (relecture mots croisés).
+- Journal ou feuille « tenu » avec le poing posé à côté du bord (mots croisés p1, p7 : on croit voir une affiche au mur) → la main ENTOURE le bord, doigts par-dessus, journal à hauteur de poitrine jamais devant le visage (relecture mots croisés, grave).
+
+- Jet ou lancer d'un objet par un personnage tourné vers un autre (le marchand qui jette la feuille arrachée : bras tendu jusqu'au front de la marchande) → se lit « il la frappe » ; un objet jeté part vers le BAS ou vers le côté vide, main jamais au-dessus de l'épaule ni à moins de 120 px d'un autre personnage (relecture Black Friday p4, grave).
+- Réaction de surprise jouée bras tendus à l'horizontale vers le voisin → « il le pousse » ; la surprise vise l'objet du gag : tête levée vers lui, bras le long du corps, buste qui recule (Black Friday p4).
+- Fumée de klaxon ou d'échappement dessinée devant un personnage ou partant de son flanc → on croit qu'elle sort de lui ; elle naît au capot ou au pot, derrière les personnages (Black Friday p2, p3).
+- Objet noir posé sur un vêtement bleu nuit (étiquette sur la casquette) ou voiture crème devant une façade crème → invisible sur téléphone ; contraste franc avec ce qui est derrière, l'objet du gag pendu sur un fond clair (Black Friday p2, p6).
+- Bras qui passe devant le visage d'un autre pour poser un objet sur sa tête → la main passe AU-DESSUS de la tête et descend par l'arrière ; après le geste, poing serré devant la poitrine, jamais la main vide levée tout droit (Black Friday p6).
+
+- Réaction au bruit jouée « mains sur les oreilles » de profil (avant-bras en travers du visage), écoute au casque main à l'oreille, ou mains jointes devant la poitrine → se lit « il se cache », « il pleure » ou « il prie » ; de profil, le bruit se joue par un recul du buste, yeux fermés, mains agrippées à ce qu'il tient ; le ravissement par un sourire, yeux mi-clos, bras bas, visage dégagé (leçon Chewbacca, relecture).
+- Plus de 5 animaux ou figurants serrés au fond, ou une silhouette décorative qui passe sur eux → illisible sur téléphone ; 5 au plus, en une rangée surélevée (estrade), aucune tête cachée par un personnage du premier plan (leçon Chewbacca p6).
+
 ## 9. Contrôle avant livraison d'un plan
 1. `planche.png` (16 images sur tout le plan) regardée en entier ; gros plans (`planche.sh --de A --a B --crop …`) sur le geste clé, la chute, les mains, les tiges, les bords.
 2. Chaque point de la section 8 vérifié.
 3. `verifier.sh` tout « OK » (format, durée = celle de la voix, son : voix incluse à −14 LUFS et crête ≤ −1 dBFS, ou bruitages seuls à crête ≤ −22 sans voix).
 4. Raccord : première image du plan = dernière image du plan précédent (rideau, poses, objets, décor, lumière) ; `raccord.sh` affiche la ligne `fluidite.py` « coupe pN-1 → pN », qui doit être OK.
 5. Aucune ligne « ATTENTION » de `sauts.py` (objet qui surgit, disparaît ou saute en une image ; fond nu de la scène) ni de `raccord.sh` (SSIM < 0,92 avec la fin du plan précédent) laissée sans correction ou sans justification écrite. Ces deux contrôles tournent dans `produire.sh` ; au Téflon, `sauts.py` aurait relevé 13 sauts réels (porte du frigo qui claque d'une image à l'autre, bocal et spatule qui disparaissent, poêle qui apparaît d'un coup).
+
+- Vieillard à grande barbe blanche fournie coiffé d'un bonnet rouge bordé de blanc (camauro du pape) → se lit « Père Noël » sur téléphone, surtout en décembre ; calotte blanche, barbe courte taillée (casting Sainte-Luce).
+- Glissement d'un repère de quelques crans sur une roue (≈ 150 px) → illisible ; faire tourner tout l'objet (roue entière) sous un repère fixe (Sainte-Luce p2).
