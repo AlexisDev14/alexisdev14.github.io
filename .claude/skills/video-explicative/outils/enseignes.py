@@ -365,18 +365,24 @@ class Pancarte:
         self.base = reduire(im)
         self.anneaux = [(x / S, y / S - 20) for x, y in self.anneaux]
 
-    def poser(self, img, u, sortie, cx=540, cy=1010, partie='tout'):
+    def poser(self, img, u, sortie, cx=540, cy=1010, partie='tout', douce=False):
         """u : s depuis le début de la chute ; sortie : s depuis le début de la remontée (< 0 : pas encore).
         partie : 'fond' (ombre + cordes, à dessiner sous les titres), 'corps' (la pancarte) ou 'tout'."""
-        if u < 0: return
-        T = 0.26
-        if u < T: y = cy - (cy + 400) * (1 - (u / T) ** 2)                       # chute libre depuis les cintres
+        if u < 0: return None
+        if douce:                                                                 # descendue à la main, sans chute ni rebond
+            T = 0.6; e = 1 - (1 - min(u / T, 1.0)) ** 3
+            y = cy - (cy + 440) * (1 - e)
+            v = max(0.0, u - T * 0.5); ang = 1.4 * math.exp(-1.6 * v) * math.sin(4.0 * v)
+            if sortie > 0: y -= (cy + 460) * smooth(sortie / 0.5)
         else:
-            v = u - T; y = cy + 30 * math.exp(-7 * v) * math.sin(16 * v)          # rebond sur les cordes
-        ang = 0.0 if u < T else 3.2 * math.exp(-2.6 * (u - T)) * math.sin(8.5 * (u - T) + 0.6)
-        if sortie > 0: y -= (cy + 420) * smooth(sortie / 0.34) ** 1.4
+            T = 0.26
+            if u < T: y = cy - (cy + 400) * (1 - (u / T) ** 2)                   # chute libre depuis les cintres
+            else:
+                v = u - T; y = cy + 30 * math.exp(-7 * v) * math.sin(16 * v)      # rebond sur les cordes
+            ang = 0.0 if u < T else 3.2 * math.exp(-2.6 * (u - T)) * math.sin(8.5 * (u - T) + 0.6)
+            if sortie > 0: y -= (cy + 420) * smooth(sortie / 0.34) ** 1.4
         spr = self.base.rotate(ang, Image.BICUBIC, expand=True)
-        if partie == 'corps': coller(img, spr, cx, y); return
+        if partie == 'corps': coller(img, spr, cx, y); return y, ang
         # ombre portée sur les bandes
         a = np.asarray(spr.getchannel('A').filter(ImageFilter.GaussianBlur(14)), np.float32) / 255 * 0.55
         H, W = img.shape[:2]; x0 = int(cx - spr.width / 2 + 20); y0 = int(y - spr.height / 2 + 30)
@@ -397,6 +403,7 @@ class Pancarte:
                 d.line([(sx + (ex - sx) * t0 - 2, sy + (ey - sy) * t0), (sx + (ex - sx) * t1 + 2, sy + (ey - sy) * t1)], fill=(176, 140, 92, 255), width=3)
         coller(img, calque, W / 2, H / 2)
         if partie == 'tout': coller(img, spr, cx, y)
+        return y, ang
 
 
 if __name__ == '__main__':
