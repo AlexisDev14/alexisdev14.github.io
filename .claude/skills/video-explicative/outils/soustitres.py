@@ -2,7 +2,7 @@
 # Sous-titres animés, calés mot à mot sur la voix, incrustés dans la vidéo complète.
 #   python3 -I soustitres.py <travail> <video_complete.mp4> <sortie.mp4> [--y 1500] [--x 500] [--y-plan 7:1390]   (--theme accepté et ignoré)
 #     --y-plan N:Y[,N:Y…] : hauteur propre à un plan (ex. un objet clé posé sur le plancher, sous les sous-titres) ; les autres gardent --y
-#     --questions <q.json> : {"N": "LIGNE 1\\NLIGNE 2", …} ou {"N": {"texte": …, "y": 640, "taille": 84}, …} — format « 3 faits » (FORMAT-3-FAITS.md) : sur le plan N (un teaser), une grande
+#     --questions <q.json> : {"N": "LIGNE 1\\NLIGNE 2", …} ou {"N": {"texte": …, "y": 640, "taille": 84, "de": 0.3, "a": 1.6}, …} (de / a : secondes depuis le début du plan) — format « 3 faits » (FORMAT-3-FAITS.md) : sur le plan N (un teaser), une grande
 #       question fixe (110 px, 2 lignes au plus, y ≈ 420, bleu Clark contour blanc, pop de 0,15 s) remplace les sous-titres mot à mot
 #   python3 -I soustitres.py <travail> <montage_sans_sous_titres.mp4> <sortie.mp4> --global <montage.json>   (montage Canva refait par
 #     reconstruire.py : instants des mots de mots_whisper.py sur toute la vidéo ; script.txt en autant de paragraphes que voulu)
@@ -176,7 +176,7 @@ def main():
     for mots, debut, duree, yb, *num in blocs:
         if num and num[0] in questions:   # teaser : la grande question, tout le plan
             q = questions[num[0]]; q = q if isinstance(q, dict) else {'texte': q}
-            lignes.append(f'Dialogue: 1,{ts(debut)},{ts(debut + duree - 0.02)},Question,,0,0,0,,{{\\an5\\pos(540,{q.get("y", Q_Y)})\\fs{q.get("taille", Q_TAILLE)}'
+            lignes.append(f'Dialogue: 1,{ts(debut + q.get("de", 0))},{ts(debut + min(q.get("a", duree), duree) - 0.02)},Question,,0,0,0,,{{\\an5\\pos(540,{q.get("y", Q_Y)})\\fs{q.get("taille", Q_TAILLE)}'
                           f'\\fscx{LARGEUR - 14}\\fscy86\\t(0,90,\\fscx{LARGEUR + 4}\\fscy104)\\t(90,150,\\fscx{LARGEUR}\\fscy100)}}'
                           + q['texte'])
             continue

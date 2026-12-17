@@ -26,6 +26,7 @@ YS = [7, 647, 1287]
 FOND = np.array([3, 10, 22], np.float32)
 OR = (201, 164, 68)
 SOMBRE = 0.42
+TITRE = 0.62        # toutes les cases sous le titre « Bouge pas, on y répond »
 ENTREE = 0.28          # s : glissement d'entrée d'une bande
 ZOOM = 0.5             # s : agrandissement final de la bande 1
 
@@ -46,6 +47,13 @@ def lire(src, crop):
     raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', src] + vf + ['-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'],
                          capture_output=True, check=True).stdout
     return np.frombuffer(raw, np.uint8).reshape(-1, h, W_, 3)
+
+
+def premiere(src):
+    """Première image d'un mp4 (float32, plein cadre)."""
+    raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', src, '-frames:v', '1', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'],
+                         capture_output=True, check=True).stdout
+    return np.frombuffer(raw, np.uint8).reshape(H_, W_, 3).astype(np.float32)
 
 
 def indice(n, t):
@@ -189,6 +197,7 @@ def main():
     print('intro :', {n: round(durs[n] / FPS, 2) for n in durs}, f'= {total / FPS:.2f} s')
     # --- sources
     plein1 = lire(os.path.join(W, 'out', 'p1', 'p1.mp4'), None)
+    suite = premiere(os.path.join(W, 'out', 'p5', 'p5.mp4'))      # l'agrandissement finit sur la 1re image de p5 : coupe invisible
     bandes = [plein1[:, CY:CY + BH]] + [lire(os.path.join(W, 'out', f'p{k}', f'p{k}.mp4'), (CY, BH)) for k in (2, 3)]
     deb = [float(cfg['sources'][str(k)]) for k in (1, 2, 3)]
     bad = badges()
@@ -223,11 +232,14 @@ def main():
             fin_k = entree[k + 1] if k < 2 else T[3]
             if t >= fin_k: lum = 1 - (1 - SOMBRE) * smooth((t - fin_k) / 0.2)
             if t >= T[3] + 0.12:
-                r = smooth((t - T[3] - 0.12) / 0.18); lum = lum + (1 - lum) * r
+                r = smooth((t - T[3] - 0.12) / 0.18); lum = lum + (1 - lum) * r       # tout se rallume…
                 lum *= 1 + 0.18 * math.exp(-((t - T[3] - 0.32) / 0.12) ** 2)
+                lum *= 1 - (1 - TITRE) * smooth((t - T[3] - 0.4) / 0.2)               # …puis s'assombrit un peu sous le titre
+                if k == 0: lum = lum + (1 - lum) * smooth((t - t_zoom) / 0.2)          # la case 1 reprend sa lumière en s'agrandissant
             if k == 0 and z > 0:                                       # bande 1 : la fenêtre s'ouvre jusqu'au plein écran
                 h = int(round(BH + z * (H_ - BH))); ys = int(round(CY * (1 - z))); yd = int(round(YS[0] * (1 - z)))
-                src = plein1[indice(len(plein1), ts)][ys:ys + h]
+                v = smooth((t - t_zoom) / (ZOOM * 0.6))
+                src = plein1[indice(len(plein1), ts)][ys:ys + h] * (1 - v) + suite[ys:ys + h] * v
                 img[yd:yd + h] = src * lum
                 continue
             y = YS[k] if k == 0 else int(round(YS[k] + z * (H_ - YS[0] - BH + 40)))
