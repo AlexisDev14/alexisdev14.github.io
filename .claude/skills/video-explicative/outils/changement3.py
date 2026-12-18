@@ -110,10 +110,18 @@ def main():
                             '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], capture_output=True, check=True)
         vivant = np.frombuffer(r.stdout, np.uint8).reshape(-1, H_, W_, 3)
         fin_voix = json.load(open(os.path.join(W, 'voix', f'p{P}.json'), encoding='utf-8'))['mots'][-1][2] - tk
-        T_PAN = max(0.9, fin_voix - 0.15); VX = T_PAN + 0.10; D = T_PAN + 1.80
-        # côté suivant : pN+1 se met à jouer (assombri) derrière la pancarte dès que son décor est presque posé ; ses
-        # premières images et son début de voix passent dans la transition, pN+1 est raccourci d'autant au début
-        fB0 = round((T_PAN + 0.75) * FPS); M2 = math.ceil(D * FPS - 1e-6) - fB0
+        # la pancarte attend un temps après la dernière phrase ; « On enchaîne » est dit quand elle se pose
+        T_PAN = fin_voix + 0.25; VX = T_PAN + 0.45; T_SORT = T_PAN + 1.70; D = T_PAN + 2.30
+        # côté suivant : le décor de pN+1 descend avec la pancarte et joue déjà, assombri et sans voix (prélude rendu aux
+        # temps négatifs du plan par prelude3.sh) ; sa voix part quand la pancarte remonte. Les images de pN+1 jouées
+        # dans la transition (et leur son) en sont retirées au début.
+        fB0 = round(T_SORT * FPS); M2 = math.ceil(D * FPS - 1e-6) - fB0
+        pre = opt['--prelude']
+        noms = lambda i: os.path.join(pre, 'still_' + str(i).rjust(4, '0') + '.png')
+        KP = 0
+        while os.path.exists(noms(-(KP + 1))): KP += 1
+        if KP < fB0 - round(T_PAN * FPS): raise SystemExit(f'prélude trop court : {KP} images (il en faut {fB0 - round(T_PAN * FPS)})')
+        prelude = {i: np.asarray(Image.open(noms(i)).convert('RGB')) for i in range(-KP, 0)}
         dS = os.path.join(W, 'out', f'p{N + 1}'); srcB = {}
         for nom in (f'p{N + 1}.mp4', f'p{N + 1}_final.mp4'):
             b = os.path.join(sauv, nom.replace('.mp4', '_entier.mp4'))
@@ -198,16 +206,17 @@ def main():
     if CH:          # la scène part en jouant, la pancarte attend la fin de la phrase
         ech = 1.0; T_PAN = VX - 0.45
         T_CAM = (0.40, 1.60); T_NOIR = (0.40, 1.30); T_MONTE = (0.50, 1.65)
-        T_COCHE = T_PAN + 0.45; T_DESCEND = (T_PAN, T_PAN + 0.90)
-        T_PAN_SORT = T_PAN + 1.05; T_RALLUME = (T_PAN + 0.95, T_PAN + 1.60)
+        T_COCHE = T_PAN + 0.80; T_DESCEND = (T_PAN, T_PAN + 1.10)
+        T_PAN_SORT = T_SORT; T_RALLUME = (T_SORT - 0.10, T_SORT + 0.50)
     def cote_a(f):  # image de pP (dans le repère de travail) et sa toile, pour l'image f de la transition
         if vivant is None: return Ac, tA
         a_ = vivant[min(f, len(vivant) - 1)]
         if s >= 1: a_ = warp(a_, 1 / s, -dx / s, -dy / s)
         return a_, toile(a_, cadre, geo)
     def cote_b(f):  # pN+1 qui joue déjà : (image dans le repère de travail, sa toile, image écran)
-        if not CH or f < fB0: return Bc, tB, Bf
-        b_ = vivB[min(f - fB0, len(vivB) - 1)]
+        if not CH: return Bc, tB, Bf
+        i_ = f - fB0
+        b_ = vivB[min(i_, len(vivB) - 1)] if i_ >= 0 else prelude[max(i_, -KP)]
         bw = warp(b_, s, dx, dy) if s < 1 else b_
         return bw, toile(bw, cadre, geo), b_.astype(np.float32)
     enc = subprocess.Popen(['ffmpeg', '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{W_}x{H_}', '-r', '30', '-i', '-',
