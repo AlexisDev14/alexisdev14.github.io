@@ -205,7 +205,8 @@ def main():
     T_PAN, T_PAN_SORT = 0.40 * ech, D - 1.25 * ech; T_COCHE = 1.30 * ech
     if CH:          # la scène part en jouant, la pancarte attend la fin de la phrase
         ech = 1.0; T_PAN = VX - 0.45
-        T_CAM = (0.40, 1.60); T_NOIR = (0.40, 1.30); T_MONTE = (0.50, 1.65)
+        m0 = max(0.5, fin_voix - 0.8)                              # le décor part sur la fin de la phrase et sort quand la pancarte arrive
+        T_CAM = (m0 - 0.1, m0 + 1.1); T_NOIR = (m0 - 0.1, m0 + 0.8); T_MONTE = (m0, fin_voix + 0.4)
         T_COCHE = T_PAN + 0.80; T_DESCEND = (T_PAN, T_PAN + 1.10)
         T_PAN_SORT = T_SORT; T_RALLUME = (T_SORT - 0.10, T_SORT + 0.50)
     def cote_a(f):  # image de pP (dans le repère de travail) et sa toile, pour l'image f de la transition
