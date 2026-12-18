@@ -110,9 +110,36 @@ def main():
                             '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], capture_output=True, check=True)
         vivant = np.frombuffer(r.stdout, np.uint8).reshape(-1, H_, W_, 3)
         fin_voix = json.load(open(os.path.join(W, 'voix', f'p{P}.json'), encoding='utf-8'))['mots'][-1][2] - tk
-        T_PAN = max(0.9, fin_voix - 0.15); VX = T_PAN + 0.45; D = T_PAN + 2.45
+        T_PAN = max(0.9, fin_voix - 0.15); VX = T_PAN + 0.10; D = T_PAN + 1.80
+        # côté suivant : pN+1 se met à jouer (assombri) derrière la pancarte dès que son décor est presque posé ; ses
+        # premières images et son début de voix passent dans la transition, pN+1 est raccourci d'autant au début
+        fB0 = round((T_PAN + 0.75) * FPS); M2 = math.ceil(D * FPS - 1e-6) - fB0
+        dS = os.path.join(W, 'out', f'p{N + 1}'); srcB = {}
+        for nom in (f'p{N + 1}.mp4', f'p{N + 1}_final.mp4'):
+            b = os.path.join(sauv, nom.replace('.mp4', '_entier.mp4'))
+            if not os.path.exists(b): subprocess.run(['cp', os.path.join(dS, nom), b], check=True)
+            srcB[nom] = b
+        jb = os.path.join(sauv, f'voix_p{N + 1}_entier.json')
+        if not os.path.exists(jb): subprocess.run(['cp', os.path.join(W, 'voix', f'p{N + 1}.json'), jb], check=True)
+        nB = nb_images(srcB[f'p{N + 1}_final.mp4']); t2 = M2 / FPS
+        coupe = f'trim=start_frame={M2},setpts=PTS-STARTPTS'
+        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', srcB[f'p{N + 1}_final.mp4'], '-vf', coupe, '-af', f'atrim=start={t2:.4f},asetpts=PTS-STARTPTS']
+                       + enc_v + ['-c:a', 'aac', '-b:a', '192k', os.path.join(dS, f'p{N + 1}_final.mp4')], check=True)
+        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', srcB[f'p{N + 1}.mp4'], '-vf', coupe, '-an'] + enc_v
+                       + [os.path.join(dS, f'p{N + 1}.mp4')], check=True)
+        tete = os.path.join(W, f'p{N}', 'tete.wav')
+        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', srcB[f'p{N + 1}_final.mp4'], '-vn', '-af', f'atrim=0:{t2:.4f}', '-ar', '48000', '-ac', '2',
+                        tete], check=True)
+        r = subprocess.run(['ffmpeg', '-v', 'error', '-i', srcB[f'p{N + 1}_final.mp4'], '-frames:v', str(M2),
+                            '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], capture_output=True, check=True)
+        vivB = np.frombuffer(r.stdout, np.uint8).reshape(-1, H_, W_, 3)
+        jv = json.load(open(jb, encoding='utf-8'))
+        jv['mots'] = [[w, round(a_ - t2, 3), round(b_ - t2, 3)] for w, a_, b_ in jv['mots']]
+        if 'duree' in jv: jv['duree'] = round(jv['duree'] - t2, 3)
+        json.dump(jv, open(os.path.join(W, 'voix', f'p{N + 1}.json'), 'w', encoding='utf-8'), ensure_ascii=False)
         dj = json.load(open(os.path.join(W, 'durees.json')))
         dj['images'][P - 1] = keep; dj['durees'][P - 1] = round(keep / FPS, 4)
+        dj['images'][N] = nB - M2; dj['durees'][N] = round((nB - M2) / FPS, 4)
         json.dump(dj, open(os.path.join(W, 'durees.json'), 'w'), indent=1)
         print(f'chevauchement : p{P} raccourci de {M} images ({len(vivant)} vivantes), fin de sa voix à {fin_voix:.2f} s, pancarte à {T_PAN:.2f} s')
     q = json.load(open(os.path.join(W, 'questions.json')))[str(N)]
@@ -137,7 +164,7 @@ def main():
     subprocess.run(['python3', '-I', os.path.join(ICI, 'duree.py'), W, pdir, f'p{N}'], capture_output=True, check=True)
     # --- les deux images et leurs cadrages
     A = vivant[-1] if CH else image_video(os.path.join(W, 'out', f'p{P}', f'p{P}.mp4'), derniere=True)
-    B = image_video(os.path.join(W, 'out', f'p{N + 1}', f'p{N + 1}.mp4'))
+    B = vivB[0] if CH else image_video(os.path.join(W, 'out', f'p{N + 1}', f'p{N + 1}.mp4'))
     s, dx, dy, e0, e1 = mesurer(A, B)                          # warp(B, s, d) ≈ A
     plein = np.full((H_, W_), 255, np.uint8)
     if s >= 1:      # pN+1 plus large : on travaille dans son repère, la caméra part serrée (cadrage de A) et recule
@@ -171,13 +198,18 @@ def main():
     if CH:          # la scène part en jouant, la pancarte attend la fin de la phrase
         ech = 1.0; T_PAN = VX - 0.45
         T_CAM = (0.40, 1.60); T_NOIR = (0.40, 1.30); T_MONTE = (0.50, 1.65)
-        T_COCHE = T_PAN + 0.75; T_DESCEND = (T_PAN + 0.85, D - 0.60)
-        T_PAN_SORT = D - 1.05; T_RALLUME = (D - 0.95, D - 0.37)
+        T_COCHE = T_PAN + 0.45; T_DESCEND = (T_PAN, T_PAN + 0.90)
+        T_PAN_SORT = T_PAN + 1.05; T_RALLUME = (T_PAN + 0.95, T_PAN + 1.60)
     def cote_a(f):  # image de pP (dans le repère de travail) et sa toile, pour l'image f de la transition
         if vivant is None: return Ac, tA
         a_ = vivant[min(f, len(vivant) - 1)]
         if s >= 1: a_ = warp(a_, 1 / s, -dx / s, -dy / s)
         return a_, toile(a_, cadre, geo)
+    def cote_b(f):  # pN+1 qui joue déjà : (image dans le repère de travail, sa toile, image écran)
+        if not CH or f < fB0: return Bc, tB, Bf
+        b_ = vivB[min(f - fB0, len(vivB) - 1)]
+        bw = warp(b_, s, dx, dy) if s < 1 else b_
+        return bw, toile(bw, cadre, geo), b_.astype(np.float32)
     enc = subprocess.Popen(['ffmpeg', '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{W_}x{H_}', '-r', '30', '-i', '-',
                             '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '17', '-preset', 'medium', '-movflags', '+faststart',
                             os.path.join(W, 'out', f'p{N}', f'p{N}.mp4')], stdin=subprocess.PIPE)
@@ -191,7 +223,8 @@ def main():
         scene = vide.copy()
         if vivant is not None and (f == 0 or f < len(vivant)): Acf, tAf = cote_a(f)
         elif vivant is None: Acf, tAf = Ac, tA
-        for tt, o in ((tAf, oA), (tB, oB)):
+        Bcf, tBf, Bff = cote_b(f)
+        for tt, o in ((tAf, oA), (tBf, oB)):
             o = int(round(o))
             if o <= -(hh + 16): continue
             y_src0 = max(0, -o); hv = hh - y_src0
@@ -210,7 +243,7 @@ def main():
         a0 = 1 - smooth((t - 0.04) / 0.3)                       # départ : exactement la dernière image de pP
         if a0 > 0: img = img * (1 - a0 * cov[..., None]) + Acf.astype(np.float32) * (a0 * cov[..., None])
         a1 = smooth((t - (D - 0.55 * ech)) / (0.3 * ech))                     # arrivée : la première image de pN+1
-        if a1 > 0: img = img * (1 - a1) + Bc.astype(np.float32) * a1
+        if a1 > 0: img = img * (1 - a1) + Bcf.astype(np.float32) * a1
         c = doux((t - T_CAM[0]) / (T_CAM[1] - T_CAM[0]))
         cs, cdx, cdy = [p0 + (p1 - p0) * c for p0, p1 in zip(cam0, cam1)]
         img = warp(np.clip(img + 0.5, 0, 255).astype(np.uint8), cs, cdx, cdy).astype(np.float32)
@@ -244,7 +277,7 @@ def main():
                         out.alpha_composite(cc, (int(mx + 30 - cc.width / 2), int(my - 34 - cc.height / 2)))
             img = np.asarray(out.convert('RGB'), np.float32)
         if t < 0.04: img = vivant[0].astype(np.float32) if CH else Af                                     # exactement la dernière image de pP
-        if t >= D - 0.2: img = Bf                                 # exactement la 1re image de pN+1
+        if t >= D - 0.2: img = Bff                                 # exactement la 1re image de pN+1
         enc.stdin.write(np.clip(img + 0.5, 0, 255).astype(np.uint8).tobytes())
     enc.stdin.close(); enc.wait()
     # --- son : décor qui monte, pancarte, coche, décor qui descend
@@ -256,9 +289,10 @@ def main():
     subprocess.run(['/usr/bin/python3', '-c', "import sys; sys.path.insert(0, sys.argv[1]); from sfx_lib import Mix\nm = Mix(seed=%d)\n" % N
                     + sons + "m.write('sfx.wav')\n", ICI], cwd=pdir, check=True)
     if CH:          # la fin du son de pP (voix + bruitages déjà mixés) passe sous la transition, sans regain
-        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', 'sfx.wav', '-i', 'queue.wav', '-filter_complex',
+        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', 'sfx.wav', '-i', 'queue.wav', '-i', 'tete.wav', '-filter_complex',
                         '[0:a]aresample=48000,aformat=channel_layouts=stereo[a];[1:a]aformat=channel_layouts=stereo[b];'
-                        '[a][b]amix=inputs=2:normalize=0:duration=first[m]', '-map', '[m]', 'sfx_q.wav'], cwd=pdir, check=True)
+                        f'[2:a]aformat=channel_layouts=stereo,adelay={int(fB0 * 1000 / FPS)}:all=1[c];'
+                        '[a][b][c]amix=inputs=3:normalize=0:duration=first[m]', '-map', '[m]', 'sfx_q.wav'], cwd=pdir, check=True)
         os.replace(os.path.join(pdir, 'sfx_q.wav'), os.path.join(pdir, 'sfx.wav'))
     v = os.path.join(W, 'out', f'p{N}'); final = os.path.join(v, f'p{N}_final.mp4')
     subprocess.run(['/usr/bin/python3', '-c', "import sys; sys.path.insert(0, sys.argv[1]); from sfx_lib import mux; mux(*sys.argv[2:])", ICI,
