@@ -2,6 +2,8 @@
 
 Ouvert le 17/12/2026. Ce recueil est la référence du nouveau format. On le complète au fil des essais, et chaque décision y est datée.
 
+**Recette complète et règles validées du montage : `MONTAGE-3-FAITS.md`** (à suivre pour refaire une vidéo de ce format).
+
 ## 1. Pourquoi ce format
 
 - Les vidéos de marionnettes (1 sujet, environ 60 s) ont été mises en pause en décembre 2026, faute de résultats.
