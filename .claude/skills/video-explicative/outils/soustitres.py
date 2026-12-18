@@ -183,7 +183,7 @@ def main():
             continue
         groupes = grouper(mots)
         for gi, g in enumerate(groupes):
-            fin_g = groupes[gi + 1][0][1] if gi + 1 < len(groupes) else min(g[-1][2] + 0.6, debut + duree)
+            fin_g = groupes[gi + 1][0][1] if gi + 1 < len(groupes) else min(g[-1][2] + 0.6, max(debut + duree, g[-1][2] + 0.1))   # mot qui déborde sur le plan suivant (chevauchement)
             if fin_g - g[-1][2] > 0.6: fin_g = g[-1][2] + 0.3          # longue pause : le texte s'efface
             taille = TAILLE_CHUTE if gi == len(groupes) - 1 else TAILLE
             for wi, (w, t0, t1) in enumerate(g):                      # un événement par mot : le mot dit en couleur
