@@ -16,7 +16,8 @@ import json, math, os, subprocess, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np
 from PIL import Image, ImageDraw
-from intro3 import premiere, bords, reflet, eclat, ICI, W_, H_, FPS, BH, CY, YS, FOND, OR, ease_out_back, smooth, lire, indice, badges
+from enseignes import Titre, coller as coller_np
+from intro3 import TITRE_Y, premiere, bords, reflet, eclat, ICI, W_, H_, FPS, BH, CY, YS, FOND, OR, ease_out_back, smooth, lire, indice, badges
 
 RETRACT, ZOOM = 0.45, 0.5
 SOMBRE, TITRE = 0.42, 0.62          # case finie ; toutes les cases pendant le titre
@@ -63,6 +64,9 @@ def main():
     pleinK = lire(os.path.join(W, 'out', f'p{K}', f'p{K}.mp4'), None) if mode == 'relance' else None
     suite = premiere(os.path.join(W, 'out', f'p{N + 1}', f'p{N + 1}.mp4')) if mode == 'relance' else None   # coupe invisible vers N+1
     bad, ch = badges(), coche()
+    # fin : le titre de chaque partie (intro.json, comme à l'intro) revient sur sa case avec sa coche, calé à gauche de la coche
+    cfg = json.load(open(os.path.join(W, 'intro.json'), encoding='utf-8')) if os.path.exists(os.path.join(W, 'intro.json')) else {}
+    titres = [Titre(txt, st) for txt, st in cfg.get('titres', [])] if mode == 'fin' else []
     t_zoom = D - ZOOM - 0.02
     t_coche = RETRACT + 0.12
     odir = os.path.join(W, 'out', f'p{N}'); os.makedirs(odir, exist_ok=True)
@@ -119,6 +123,11 @@ def main():
         for yy in (640, 1280):
             if mode == 'relance' and z > 0: continue
             img[yy:yy + 3] = img[yy:yy + 3] * (1 - r) + np.array(OR, np.float32) * r
+        for k, tt in enumerate(titres):
+            t0 = t_coche if k + 1 == fini else 0.45                # avec sa coche
+            if t < t0: continue
+            spr = tt.image(t - t0)
+            coller_np(img, spr, 918 - tt.larg / 2, YS[k] + TITRE_Y[tt.style] + tt.dy, 1.0, 1.0, (YS[k], YS[k] + BH))
         out = Image.fromarray(np.clip(img, 0, 255).astype(np.uint8)).convert('RGBA')
         for k in range(3):
             n = k + 1
