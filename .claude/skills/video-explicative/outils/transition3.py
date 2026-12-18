@@ -9,6 +9,8 @@
 #   relance : la case K se rallume puis S'AGRANDIT jusqu'au plein écran (son teaser entier) ; coupe franche vers l'anecdote K.
 #   fin : les 3 cases cochées, rallumées à la fin.
 # --duree D : durée du plan (la voix voix/pN.mp3 est complétée de silence ; durees.json mis à jour).
+# --voix non (fin, avec --duree) : pas de réplique ni de titre (demande d'Alexis, 18/12/2026) : le triptyque coché se rallume
+#   aussitôt la coche posée et reste à l'écran ; assembler.sh le fond ensuite dans la conclusion (FONDU_CONCLUSION).
 # Écrit out/pN/pN.mp4 (muet) et pN_final.mp4 (voix + bruitages), puis verifier.sh.
 import json, math, os, subprocess, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -34,7 +36,14 @@ def main():
     mode, K, P = opt.get('--mode', 'relance'), int(opt.get('--actif', 3)), int(opt['--depuis'])
     fini = K - 1 if mode == 'relance' else 3                  # case qui reçoit l'anecdote qui s'achève
     vx = os.path.join(W, 'voix', f'p{N}.mp3')
-    if '--duree' in opt:
+    sans_voix = opt.get('--voix') == 'non'
+    if sans_voix:
+        vx = None; D = float(opt['--duree'])
+        dj = json.load(open(os.path.join(W, 'durees.json')))
+        dj['images'][N - 1] = math.ceil(D * FPS - 1e-6); dj['durees'][N - 1] = round(dj['images'][N - 1] / FPS, 4)
+        dj['debuts'] = [round(sum(dj['durees'][:i]), 3) for i in range(len(dj['durees']))]; dj['total'] = round(sum(dj['durees']), 3)
+        json.dump(dj, open(os.path.join(W, 'durees.json'), 'w'), indent=1)
+    elif '--duree' in opt:
         D = float(opt['--duree']); org = os.path.join(W, 'avant_transitions'); os.makedirs(org, exist_ok=True)
         if not os.path.exists(os.path.join(org, f'p{N}.mp3')):
             subprocess.run(['cp', vx, os.path.join(org, f'p{N}.mp3')], check=True)
@@ -45,8 +54,8 @@ def main():
         dj['debuts'] = [round(sum(dj['durees'][:i]), 3) for i in range(len(dj['durees']))]; dj['total'] = round(sum(dj['durees']), 3)
         json.dump(dj, open(os.path.join(W, 'durees.json'), 'w'), indent=1)
     pdir = os.path.join(W, f'p{N}'); os.makedirs(pdir, exist_ok=True)
-    images = int(subprocess.run(['python3', '-I', os.path.join(ICI, 'duree.py'), W, pdir, f'p{N}'], capture_output=True, text=True,
-                                check=True).stdout.strip())
+    images = math.ceil(D * FPS - 1e-6) if sans_voix else int(subprocess.run(
+        ['python3', '-I', os.path.join(ICI, 'duree.py'), W, pdir, f'p{N}'], capture_output=True, text=True, check=True).stdout.strip())
     D = images / FPS
     # sources : dernière image du plan P (plein cadre), teasers en bandes, teaser K en plein cadre (agrandissement)
     der = lire(os.path.join(W, 'out', f'p{P}', f'p{P}.mp4'), None)[-1].astype(np.float32)
@@ -67,7 +76,7 @@ def main():
         img = np.empty((H_, W_, 3), np.float32); img[:] = FOND
         r = smooth(t / RETRACT)                                # 0 → 1 : rétractation
         z = smooth((t - t_zoom) / ZOOM) if mode == 'relance' else 0.0
-        titre = smooth((t - 0.3) / 0.25) * (1 - smooth((t - (t_zoom - 0.2 if mode == 'relance' else D - 0.45)) / 0.25))
+        titre = 0.0 if sans_voix else smooth((t - 0.3) / 0.25) * (1 - smooth((t - (t_zoom - 0.2 if mode == 'relance' else D - 0.45)) / 0.25))
         decal = z * (H_ - BH + 40)                             # les cases s'écartent pendant l'agrandissement
         for k in range(3):
             n = k + 1
@@ -75,7 +84,7 @@ def main():
             if n == fini: lum = 1 - (1 - SOMBRE) * smooth((t - t_coche) / 0.25)
             elif n < K or mode == 'fin': lum = SOMBRE
             else: lum = 1.0 if n == K else SOMBRE
-            if mode == 'fin': lum = lum + (1 - lum) * smooth((t - (D - 0.45)) / 0.3)
+            if mode == 'fin': lum = lum + (1 - lum) * (smooth((t - (t_coche + 0.45)) / 0.4) if sans_voix else smooth((t - (D - 0.45)) / 0.3))
             lum = min(lum, 1 - (1 - TITRE) * titre) if not (n == fini and t < RETRACT) else lum
             entre = 0.1 + 0.09 * [j for j in (1, 2, 3) if j != fini].index(n) if n != fini else 0   # glissement des autres cases
             dx = 0
@@ -141,7 +150,7 @@ def main():
                     + sons + "m.write('sfx.wav')\n", ICI], cwd=pdir, check=True)
     final = os.path.join(odir, f'p{N}_final.mp4')
     subprocess.run(['/usr/bin/python3', '-c', "import sys; sys.path.insert(0, sys.argv[1]); from sfx_lib import mux; mux(*sys.argv[2:])", ICI,
-                    muet, os.path.join(pdir, 'sfx.wav'), final, vx], cwd=pdir, check=True)
+                    muet, os.path.join(pdir, 'sfx.wav'), final] + ([vx] if vx else []), cwd=pdir, check=True)
     subprocess.run([os.path.join(ICI, 'planche.sh'), final, os.path.join(odir, 'planche.png')], capture_output=True)
     sys.exit(subprocess.run([os.path.join(ICI, 'verifier.sh'), final], cwd=pdir).returncode)
 

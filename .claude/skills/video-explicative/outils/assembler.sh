@@ -32,17 +32,21 @@ ffmpeg -y -loglevel error -f concat -safe 0 -i "$TMP/liste.txt" "${ENTREES[@]}" 
 # au même niveau que la vidéo (−14 LUFS, crête −1 dBFS ; souhait de l'utilisateur).
 CONCL="$OUT/conclusion/conclusion.mp4"
 if [ -f "$CONCL" ]; then
-  ATTENDU=$(python3 -c "print(round($ATTENDU + $(ffprobe -v error -select_streams v:0 -show_entries stream=duration -of csv=p=0 "$CONCL"), 4))")
+  ATTENDU=$(python3 -c "print(round($ATTENDU + $(ffprobe -v error -select_streams v:0 -show_entries stream=duration -of csv=p=0 "$CONCL") - ${FONDU_CONCLUSION:-0}, 4))")
 fi
 python3 -I -c "
 import os, subprocess, sys; out, brut, sortie, concl = sys.argv[1:5]; sys.path.insert(0, out); from sfx_lib import sonie, VOIX_LUFS
 g = VOIX_LUFS - sonie(brut)
+fd = float(os.environ.get('FONDU_CONCLUSION', '0'))   # fondu enchaîné (s) du dernier plan vers la conclusion ; 0 = coupe franche
+dur = float(subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', brut], capture_output=True, text=True).stdout)
 fin = ['-c:a', 'aac', '-b:a', '192k', '-ac', '2', '-movflags', '+faststart', sortie]
 if os.path.exists(concl):   # plans ramenés à −14 LUFS, puis la conclusion à la suite (image réencodée une fois, crf 18)
     subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', brut, '-i', concl, '-filter_complex',
                     f'[0:a]volume={g:.2f}dB,alimiter=limit=0.84:level=false,aresample=48000[a0];'
                     f'[1:a]volume={VOIX_LUFS - sonie(concl):.2f}dB,alimiter=limit=0.84:level=false,aresample=48000,aformat=channel_layouts=stereo[a1];[0:v]setsar=1[v0];'
-                    '[1:v]scale=1080:1920,fps=30,setsar=1,format=yuv420p[v1];[v0][a0][v1][a1]concat=n=2:v=1:a=1[v][a]',
+                    '[1:v]scale=1080:1920,fps=30,setsar=1,format=yuv420p[v1];' + (
+                    f'[v0][v1]xfade=transition=fade:duration={fd}:offset={dur - fd:.4f}[v];[a0][a1]acrossfade=d={fd}[a]' if fd > 0 else
+                    '[v0][a0][v1][a1]concat=n=2:v=1:a=1[v][a]'),
                     '-map', '[v]', '-map', '[a]', '-c:v', 'libx264', '-preset', 'medium', '-crf', '18', '-pix_fmt', 'yuv420p'] + fin, check=True)
 else:
     subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', brut, '-af', f'volume={g:.2f}dB,alimiter=limit=0.84:level=false', '-c:v', 'copy'] + fin, check=True)
