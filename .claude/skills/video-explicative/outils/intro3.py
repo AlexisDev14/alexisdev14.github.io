@@ -12,6 +12,9 @@
 # d'ElevenLabs), précédé de « avance » s de silence ; la durée du plan = avance + extrait + « queue ».
 # intro.json : {"sources": {"1": 0.0, "2": 0.3, "3": 1.5},
 #               "voix": {"1": [de, a], …, "4": [de, a]}, "avance": {"1": 0.1, …}, "queue": {"1": 0.06, …, "4": 0.45},
+#               "tampons": [["REFUSÉE", 1.33], …]   (verdict de chaque bande, tamponné en rouge sur ce mot ; instant dans la voix d'origine ;
+#                                                  la bande tressaute ; tous les tampons regonflent sur "rappel" (s, voix de p4)),
+#               "pancarte_a": 2.2                  (instant de la voix d'origine de p4 où la pancarte tombe ; défaut : aussitôt),
 #               "origine": "avant_intro"}   (dossier, dans <travail>, des voix/pN.mp3 et pN.json d'origine — jamais écrasés)
 # Écrit : voix/p1..p4.mp3 et .json (mots recalés), durees.json (p1–p4), out/pN/pN_final.mp4 (+ planche, verifier.sh) ;
 # ne touche pas aux rendus muets out/p1..p3/pN.mp4 (le triptyque des relances les relit).
@@ -19,7 +22,7 @@ import json, math, os, subprocess, sys
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from enseignes import Titre, Pancarte, coller as coller_np
+from enseignes import Titre, Pancarte, Tampon, coller as coller_np
 
 ICI = os.path.dirname(os.path.abspath(__file__))
 W_, H_, FPS = 1080, 1920, 30
@@ -27,7 +30,7 @@ BH, CY = 626, 827
 YS = [7, 647, 1287]
 FOND = np.array([3, 10, 22], np.float32)
 OR = (201, 164, 68)
-TITRE_Y = {'etiquette': 96, 'marquee': 118, 'ruban': 92}   # centre du titre sous le haut de sa bande (px)
+TITRE_Y = {'etiquette': 96, 'marquee': 118, 'ruban': 92, 'plaque': 88, 'diner': 116, 'concert': 104}   # centre du titre sous le haut de sa bande (px)
 SOMBRE = 0.42
 TITRE = 0.62        # toutes les cases sous le titre « Bouge pas, on y répond »
 ENTREE = 0.28          # s : glissement d'entrée d'une bande
@@ -253,7 +256,11 @@ def main():
     titres = [Titre(txt, style) for txt, style in cfg.get('titres', [])]
     t_titre = [entree[k] + 0.26 for k in range(3)]
     pan = Pancarte(cfg['pancarte']) if cfg.get('pancarte') else None
-    t_pan, t_pan_sortie = T[3] + 0.05, t_zoom - 0.12
+    vers = lambda n, x: T[n - 1] + x - cfg['voix'][str(n)][0] + cfg['avance'][str(n)]   # instant de la voix d'origine → intro
+    t_pan, t_pan_sortie = (vers(4, cfg['pancarte_a']) if 'pancarte_a' in cfg else T[3] + 0.05), t_zoom - 0.12
+    tampons = [Tampon(x[0], angle=(-8, -6, -9)[i]) for i, x in enumerate(cfg.get('tampons', []))]
+    t_tamp = [vers(i + 1, x[1]) - 0.08 for i, x in enumerate(cfg.get('tampons', []))]      # l'impact (0,13 s après) tombe dans le mot
+    t_rappel = vers(4, cfg['rappel']) if 'rappel' in cfg else 1e9
     # --- encodeurs : un par plan
     enc, cur = None, 0
     bornes = [0, durs[1], durs[1] + durs[2], durs[1] + durs[2] + durs[3], total]
@@ -285,7 +292,7 @@ def main():
             if t >= T[3] + 0.12:
                 r = smooth((t - T[3] - 0.12) / 0.18); lum = lum + (1 - lum) * r       # tout se rallume…
                 lum *= 1 + 0.18 * math.exp(-((t - T[3] - 0.32) / 0.12) ** 2)
-                lum *= 1 - (1 - TITRE) * smooth((t - T[3] - 0.4) / 0.2)               # …puis s'assombrit un peu sous le titre
+                lum *= 1 - (1 - TITRE) * smooth((t - max(T[3] + 0.4, t_pan)) / 0.2)               # …puis s'assombrit un peu sous le titre
                 if k == 0: lum = lum + (1 - lum) * smooth((t - t_zoom) / 0.2)          # la case 1 reprend sa lumière en s'agrandissant
             if k == 0 and z > 0:                                       # bande 1 : la fenêtre s'ouvre jusqu'au plein écran
                 h = int(round(BH + z * (H_ - BH))); ys = int(round(CY * (1 - z))); yd = int(round(YS[0] * (1 - z)))
@@ -297,9 +304,14 @@ def main():
                 continue
             y = YS[k] if k == 0 else int(round(YS[k] + z * (H_ - YS[0] - BH + 40)))
             if y >= H_: continue
+            choc = tampons[k].choc(t - t_tamp[k]) if k < len(tampons) else 0.0          # la bande tressaute sous le tampon
             src = bandes[k][indice(len(bandes[k]), ts)].astype(np.float32) * lum
             hh = min(BH, H_ - y)
             x0, x1 = max(0, dx), min(W_, W_ + dx)
+            if abs(choc) > 0.3:                                        # secousse : léger grossissement pour ne jamais découvrir de bord
+                im_ = Image.fromarray(np.clip(src, 0, 255).astype(np.uint8)); e_ = 1.05
+                src = np.asarray(im_.transform((W_, BH), Image.AFFINE, (1 / e_, 0, W_ / 2 * (1 - 1 / e_) - choc * 0.6, 0, 1 / e_, BH / 2 * (1 - 1 / e_) - choc),
+                                               Image.BILINEAR), np.float32)
             if x1 > x0: img[y:y + hh, x0:x1] = src[:hh, x0 - dx:x1 - dx]
             poses.append((k, dx, y, lum, 1.0))
         if t_zoom - 0.5 <= t < t_zoom + 0.05: reflet(img, YS[0], (t - t_zoom + 0.5) / 0.55)
@@ -311,6 +323,9 @@ def main():
             if k < len(titres) and t >= t_titre[k] and al > 0.01:
                 tt = titres[k]; spr = tt.image(t - t_titre[k])
                 coller_np(img, spr, 1040 - tt.larg / 2 + dx, y + TITRE_Y[tt.style] + tt.dy, lum, al, (max(0, y), y + BH))
+        for k, dx, y, lum, al in poses:
+            if k < len(tampons) and al > 0.01:
+                tampons[k].poser(img, t - t_tamp[k], 660 + dx, y + 400, max(lum, 0.72), (max(0, y), y + BH), t - t_rappel - 0.07 * k, al)
         if pan: pan.poser(img, t - t_pan, t - t_pan_sortie, partie='corps')
         out = Image.fromarray(np.clip(img, 0, 255).astype(np.uint8)).convert('RGBA')
         for k in range(3):                                             # pastilles 1 2 3 : pop à l'entrée, s'effacent au zoom
@@ -325,6 +340,11 @@ def main():
             2: "m.glisse(0.0, 0.26, -0.6, 0.0, db=-30)\nm.apparition(0.30, 0.5, db=-31)\n",
             3: "m.glisse(0.0, 0.26, 0.6, 0.0, db=-30)\nm.carillon(0.28, db=-29, pan=0.5)\n",
             4: "m.apparition(0.12, 0.0, db=-33)\nm.decor_descend(0.05, 0.31, 0.0, db=-30)\nm.clac(0.31, -26)\nm.glisse(%.2f, %.2f, 0.0, 0.0, db=-31)\n" % (t_zoom - T[3], t_zoom - T[3] + ZOOM)}
+    for i in range(len(tampons)): sons[i + 1] += "m.tampon(%.2f, db=-24)\n" % (t_tamp[i] + 0.13 - T[i])
+    if t_rappel < 1e8: sons[4] += "m.tampon(%.2f, db=-29)\n" % (t_rappel + 0.1 - T[3])
+    if 'pancarte_a' in cfg:
+        d_ = t_pan - T[3]
+        sons[4] = sons[4].replace("m.decor_descend(0.05, 0.31, 0.0, db=-30)\nm.clac(0.31, -26)", f"m.decor_descend({d_:.2f}, {d_ + 0.26:.2f}, 0.0, db=-30)\nm.clac({d_ + 0.26:.2f}, -26)")
     code = 0
     for n in (1, 2, 3, 4):
         d = os.path.join(W, 'intro', f'p{n}'); os.makedirs(d, exist_ok=True)

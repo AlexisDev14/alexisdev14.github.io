@@ -296,9 +296,123 @@ class Titre:
         self.dy = dy
         return spr
 
+    # ---- 4 à 6. panneaux simples, un par univers : « plaque » (laiton gravé vissé), « diner » (enseigne de restaurant rouge
+    #      à ampoules), « concert » (affiche de concert, disque vinyle qui tourne derrière)
+    PANNEAUX = {   # police, corps, dégradé du fond, contour, dégradé des lettres, ombre des lettres
+        'plaque': ('Limelight-Regular.woff', 54, ((244, 214, 132), (164, 118, 42)), (92, 62, 18), ((74, 46, 12), (44, 26, 6)), (255, 240, 190)),
+        'diner': ('Rye-Regular.woff', 56, ((214, 44, 38), (138, 14, 20)), (255, 214, 96), ((255, 248, 222), (255, 214, 96)), (70, 4, 8)),
+        'concert': ('Anton-Regular.woff', 62, ((250, 236, 204), (226, 200, 150)), (26, 24, 30), ((196, 40, 40), (120, 16, 24)), (255, 252, 240)),
+    }
+
+    def _prep_panneau(self, texte):
+        nom, corps, (h0, b0), bord, (h1, b1), omb = self.PANNEAUX[self.style]
+        lignes = texte.split('\n'); f = police(nom, corps * S); ms = [texte_masque(l, f) for l in lignes]
+        ec = 12 * S; w = max(m.width for m in ms) + 72 * S; h = sum(m.height for m in ms) + ec * (len(ms) - 1) + 54 * S; pad = 44 * S
+        im = Image.new('RGBA', (w + 2 * pad, h + 2 * pad), (0, 0, 0, 0)); box = (pad, pad, pad + w, pad + h)
+        ray = {'plaque': 8, 'diner': 30, 'concert': 3}[self.style] * S
+        mk = Image.new('L', im.size, 0); ImageDraw.Draw(mk).rounded_rectangle(box, ray, fill=255)
+        ombre(im, mk, 0, 0, 5 * S, 9 * S, 9 * S, 175)
+        peindre(im, mk, degrade(im.width, im.height, h0, b0), 0, 0)
+        if self.style == 'plaque':                                                # laiton brossé
+            a = np.asarray(im, np.float32).copy(); n = np.random.default_rng(5).normal(0, 7, (im.height, 1))
+            a[..., :3] += n[..., None] * (np.asarray(mk)[..., None] > 0); im = Image.fromarray(np.clip(a, 0, 255).astype(np.uint8), 'RGBA')
+        d = ImageDraw.Draw(im)
+        d.rounded_rectangle(box, ray, outline=bord + (255,), width=5 * S)
+        d.rounded_rectangle((pad + 11 * S, pad + 11 * S, pad + w - 11 * S, pad + h - 11 * S), max(2, ray - 9 * S), outline=bord + (190,), width=int(1.6 * S))
+        if self.style == 'plaque':
+            for x in (pad + 21 * S, pad + w - 21 * S):
+                for y in (pad + 21 * S, pad + h - 21 * S):
+                    d.ellipse((x - 6 * S, y - 6 * S, x + 6 * S, y + 6 * S), fill=(120, 84, 30, 255), outline=(60, 38, 10, 255), width=S)
+                    d.line([(x - 4 * S, y - 3 * S), (x + 4 * S, y + 3 * S)], fill=(50, 30, 8, 255), width=int(1.6 * S))
+        y = pad + 27 * S
+        for m in ms:
+            x = pad + (w - m.width) / 2
+            ombre(im, m, x, y, 0, 2 * S, 1.2 * S, 230, omb)
+            peindre(im, m, degrade(m.width, m.height, h1, b1), x, y); y += m.height + ec
+        self.base = reduire(im)
+        self.points = []
+        if self.style == 'diner':
+            W2, H2, p = self.base.width, self.base.height, pad / S
+            nx = max(4, int((W2 - 2 * p) / 34))
+            for i in range(nx + 1):
+                xx = p + 14 + (W2 - 2 * p - 28) * i / nx; self.points += [(xx, p - 2), (xx, H2 - p + 2)]
+        if self.style == 'concert':
+            R = 86 * S; v = Image.new('RGBA', (2 * R, 2 * R), (0, 0, 0, 0)); dv = ImageDraw.Draw(v)
+            dv.ellipse((0, 0, 2 * R - 1, 2 * R - 1), fill=(16, 16, 20, 255))
+            for r in range(int(R * 0.42), int(R * 0.96), 5 * S): dv.ellipse((R - r, R - r, R + r, R + r), outline=(48, 48, 56, 255), width=S)
+            dv.ellipse((R * 0.62, R * 0.62, R * 1.38, R * 1.38), fill=(196, 40, 40, 255)); dv.ellipse((R * 0.94, R * 0.94, R * 1.06, R * 1.06), fill=(240, 230, 210, 255))
+            for a0 in (20, 200): dv.pieslice((8 * S, 8 * S, 2 * R - 8 * S, 2 * R - 8 * S), a0, a0 + 16, fill=(90, 90, 104, 90))
+            dv.ellipse((R * 0.62, R * 0.62, R * 1.38, R * 1.38), fill=(196, 40, 40, 255)); dv.rectangle((R * 0.98, R * 0.66, R * 1.02, R * 0.84), fill=(255, 230, 190, 255))
+            self.vinyle = reduire(v)
+
+    _prep_plaque = _prep_diner = _prep_concert = _prep_panneau
+
+    def _image_panneau(self, u):
+        mx = 70 if self.style == 'concert' else 0
+        out = Image.new('RGBA', (self.base.width + mx, self.base.height + 40), (0, 0, 0, 0)); e = ease_out_back(u / 0.34, 1.5)
+        if mx:                                                                    # le vinyle sort de derrière l'affiche, à gauche
+            v = self.vinyle.rotate(-120 * u, Image.BICUBIC); k = smooth((u - 0.2) / 0.4)
+            out.alpha_composite(v, (int(mx + 52 - 92 * k), int(out.height / 2 - v.height / 2)))
+        b = self.base
+        c = (u - 0.35) / 0.6
+        if self.style != 'concert' and 0 < c < 1:                                 # reflet
+            b = b.copy(); xx = int(-80 + c * (b.width + 160)); g = Image.new('L', b.size, 0)
+            ImageDraw.Draw(g).polygon([(xx, 0), (xx + 46, 0), (xx - 14, b.height), (xx - 60, b.height)], fill=70)
+            g = g.filter(ImageFilter.GaussianBlur(7)); g = Image.fromarray(np.minimum(np.asarray(g), np.asarray(b.getchannel('A')) // 2))
+            peindre(b, g, (255, 255, 255, 255), 0, 0)
+        out.alpha_composite(b, (mx, 20)); d = ImageDraw.Draw(out)
+        for i, (x, y) in enumerate(self.points):
+            on = u > 0.25 + 0.012 * i and (i // 2 + int(u * 7)) % 3 != 0
+            if on: d.ellipse((x - 9, y + 11, x + 9, y + 29), fill=(255, 196, 80, 90))
+            d.ellipse((x - 5, y + 15, x + 5, y + 25), fill=((255, 244, 200) if on else (120, 74, 30)) + (255,))
+        return transformer(out, 0.5 + 0.5 * e, -3 + 7 * (1 - e) + 0.9 * math.sin(1.7 * u), min(1, u / 0.08))
+
+    _image_plaque = _image_diner = _image_concert = _image_panneau
+
     def image(self, u):
         self.dy = 0
         return getattr(self, '_image_' + self.style)(u)
+
+
+class Tampon:
+    """Gros coup de tampon encreur rouge (le verdict de l'intro : « REFUSÉE »). .poser(img, u, cx, cy, lum) : u = s depuis le mot ;
+    il tombe de 2,4× à sa taille en 0,13 s, s'écrase, puis reste ; .choc(u) = secousse de la bande (px)."""
+    def __init__(self, texte, angle=-8, taille=120, larg_max=640):
+        f = police('Anton-Regular.woff', taille * S); m = texte_masque(texte, f)
+        w, h = m.width + 76 * S, m.height + 62 * S; pad = 26 * S
+        mk = Image.new('L', (w + 2 * pad, h + 2 * pad), 0); d = ImageDraw.Draw(mk)
+        d.rounded_rectangle((pad, pad, pad + w, pad + h), 16 * S, outline=255, width=11 * S)
+        d.rounded_rectangle((pad + 17 * S, pad + 17 * S, pad + w - 17 * S, pad + h - 17 * S), 8 * S, outline=255, width=3 * S)
+        mk.paste(m, (pad + 38 * S, pad + 31 * S), m)
+        rnd = np.random.default_rng(len(texte))                                   # encre inégale : grain fin et manques
+        g = Image.fromarray((rnd.random((mk.height // (3 * S), mk.width // (3 * S))) * 255).astype(np.uint8)).resize(mk.size, Image.BICUBIC)
+        g2 = Image.fromarray((rnd.random((6, 14)) * 255).astype(np.uint8)).resize(mk.size, Image.BICUBIC)
+        n = np.asarray(g, np.float32) / 255 * 0.55 + np.asarray(g2, np.float32) / 255 * 0.45
+        encre = np.asarray(mk, np.float32) * np.clip((n - 0.17) / 0.12, 0.25, 1)
+        halo = mk.filter(ImageFilter.MaxFilter(4 * S + 1)).filter(ImageFilter.GaussianBlur(2 * S))
+        im = Image.new('RGBA', mk.size, (0, 0, 0, 0))
+        fond = Image.new('L', mk.size, 0); ImageDraw.Draw(fond).rounded_rectangle((pad, pad, pad + w, pad + h), 16 * S, fill=250)
+        peindre(im, fond, (250, 240, 218, 255), 0, 0)                             # papier crème : lisible sur tout décor
+        ombre(im, halo, 0, 0, 0, 0, 2 * S, 60, (120, 0, 0))
+        peindre(im, Image.fromarray(encre.astype(np.uint8)), (200, 22, 30, 255), 0, 0)
+        im = reduire(im)
+        if im.width > larg_max: im = im.resize((larg_max, int(im.height * larg_max / im.width)), Image.LANCZOS)
+        self.base, self.angle = im, angle
+        self.omb = Image.merge('RGBA', [Image.new('L', im.size, 0)] * 3 + [im.getchannel('A').filter(ImageFilter.GaussianBlur(7)).point(lambda v: v * 150 // 255)])
+
+    def choc(self, u):
+        v = u - 0.13
+        return 0.0 if v < 0 or v > 0.45 else 15 * math.exp(-9 * v) * math.cos(52 * v)
+
+    def poser(self, img, u, cx, cy, lum=1.0, clip=None, bis=None, alpha=1.0):
+        """bis : s depuis un second coup (rappel : gonfle de 12 % puis revient)."""
+        if u < 0: return
+        q = u / 0.13
+        k = 2.4 - 1.4 * q ** 2 if q < 1 else 1 - 0.07 * math.exp(-16 * (u - 0.13)) * math.cos(30 * (u - 0.13))
+        if bis is not None and 0 <= bis < 0.5: k *= 1 + 0.12 * math.sin(math.pi * min(1, bis / 0.32))
+        al = min(1, 0.25 + q) * alpha; ech = 6 + 30 * max(0, 1 - q)
+        coller(img, transformer(self.omb, k, self.angle), cx + ech * 0.7, cy + ech, 1.0, al, clip)
+        coller(img, transformer(self.base, k, self.angle), cx, cy, lum, al, clip)
 
 
 # ------------------------------------------------------------------------------------------------------------------ pancarte

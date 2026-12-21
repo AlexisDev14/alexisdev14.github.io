@@ -117,6 +117,19 @@ class Mix:
         x = self.bandpass(self.rng.standard_normal(L * 4), 1200, 5000)[:L] * np.exp(-tt / 0.006) + 0.8 * np.sin(2 * np.pi * f * tt) * np.exp(-tt / 0.018)
         self.add(x * np.minimum(1, tt / 0.0008), at, db, pan, label)
 
+    def tampon(self, at, db=-24, pan=0.0):
+        """Gros coup de tampon encreur : choc grave du manche, claquement de bois, papier écrasé."""
+        t = np.arange(int(0.30 * SR)) / SR
+        f = 48 + 90 * np.exp(-t / 0.025); g = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t / 0.075)
+        b = self.bandpass(self.rng.standard_normal(len(t)), 180, 2400) * np.exp(-t / 0.018)
+        self.add(g + 0.55 * b / (np.abs(b).max() + 1e-9), at, db, pan, 'coup de tampon')
+
+    def note(self, at, f, db=-30, pan=0.0):
+        """Note de célesta (coches de la fin : trois notes montantes)."""
+        t = np.arange(int(1.3 * SR)) / SR
+        s = sum(a * np.sin(2 * np.pi * f * r * t) * np.exp(-t / d) for r, a, d in ((1, 1, .42), (2, .35, .25), (4.02, .22, .1), (6.8, .08, .05)))
+        self.add(s * np.minimum(1, t / 0.002), at, db, pan, 'note de célesta')
+
     def carillon(self, at, db=-34, pan=0.0, notes=(1318.5, 1975.5)):
         """Petit carillon (boîte à musique) : réservé à un « ding » de satisfaction, après le mot."""
         L = int(1.2 * SR); tt = np.arange(L) / SR; x = np.zeros(L)

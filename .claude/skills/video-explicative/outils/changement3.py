@@ -5,6 +5,8 @@
 
 Le rideau reste ouvert, comme au théâtre :
   - la caméra recule doucement du cadrage de la fin de pP au cadrage du début de pN+1 (le cadre de scène ne saute jamais) ;
+  - avec --chevauche (version retenue) : l'ancien décor reste en scène et joue jusqu'au bout de la chute, le nouveau descend devant
+    lui, perche dorée en bas : jamais de plateau noir. Sans --chevauche, l'ancien déroulé :
   - la lumière de scène baisse ; le décor de l'anecdote qui s'achève (toile, sol et marionnettes) monte dans les cintres, porté
     par sa perche dorée ;
   - la pancarte en bois (enseignes.py) est descendue à la main au-dessus du plateau vide, avec la réplique (« On enchaîne ! ») ;
@@ -85,7 +87,7 @@ def main():
     opt = dict(zip(a[2::2], a[3::2]))
     P, K = int(opt['--depuis']), int(opt['--actif'])
     D = float(opt.get('--duree', 3.0)); VX = float(opt.get('--voix', 0.62))
-    CH = float(opt.get('--chevauche', 0))
+    CH = float(opt.get('--chevauche', 0)); RAC = int(opt.get('--raccord', 0))   # RAC : images de raccord caméra à écarter en fin de pP
     vivant = None
     if CH:
         # chevauchement : les CH dernières secondes de pP passent dans la transition ; la scène continue de jouer (et la
@@ -97,7 +99,7 @@ def main():
             b = os.path.join(sauv, nom.replace('.mp4', '_entier.mp4'))
             if not os.path.exists(b): subprocess.run(['cp', os.path.join(dP, nom), b], check=True)
             src[nom] = b
-        nP = nb_images(src[f'p{P}_final.mp4']); M = round(CH * FPS); R = 15; keep = nP - M; tk = keep / FPS
+        nP = nb_images(src[f'p{P}_final.mp4']); M = round(CH * FPS); R = RAC; keep = nP - M; tk = keep / FPS
         enc_v = ['-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '17', '-preset', 'medium', '-movflags', '+faststart']
         subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', src[f'p{P}_final.mp4'], '-frames:v', str(keep), '-af', f'atrim=0:{tk}']
                        + enc_v + ['-c:a', 'aac', '-b:a', '192k', os.path.join(dP, f'p{P}_final.mp4')], check=True)
@@ -120,7 +122,7 @@ def main():
         noms = lambda i: os.path.join(pre, 'still_' + str(i).rjust(4, '0') + '.png')
         KP = 0
         while os.path.exists(noms(-(KP + 1))): KP += 1
-        if KP < fB0 - round(T_PAN * FPS): raise SystemExit(f'prélude trop court : {KP} images (il en faut {fB0 - round(T_PAN * FPS)})')
+        if KP < fB0 - round((T_PAN - 0.05) * FPS): raise SystemExit(f"prélude trop court : {KP} images (il en faut {fB0 - round((T_PAN - 0.05) * FPS)})")
         prelude = {i: np.asarray(Image.open(noms(i)).convert('RGB')) for i in range(-KP, 0)}
         dS = os.path.join(W, 'out', f'p{N + 1}'); srcB = {}
         for nom in (f'p{N + 1}.mp4', f'p{N + 1}_final.mp4'):
@@ -203,11 +205,11 @@ def main():
     T_CAM = (0.10 * ech, 1.30 * ech); T_NOIR = (0.10 * ech, 0.85 * ech); T_RALLUME = (D - 1.15 * ech, D - 0.45 * ech)
     T_MONTE = (0.35 * ech, 1.65 * ech); T_DESCEND = (1.40 * ech, D - 0.75 * ech)
     T_PAN, T_PAN_SORT = 0.40 * ech, D - 1.25 * ech; T_COCHE = 1.30 * ech
-    if CH:          # la scène part en jouant, la pancarte attend la fin de la phrase
+    if CH:          # la scène joue jusqu'au bout ; le décor suivant descend DEVANT elle : le plateau n'est jamais vide (20/12/2026)
         ech = 1.0; T_PAN = VX - 0.45
-        m0 = max(0.5, fin_voix - 0.8)                              # le décor part sur la fin de la phrase et sort quand la pancarte arrive
-        T_CAM = (m0 - 0.1, m0 + 1.1); T_NOIR = (m0 - 0.1, m0 + 0.8); T_MONTE = (m0, fin_voix + 0.4)
-        T_COCHE = T_PAN + 0.80; T_DESCEND = (T_PAN, T_PAN + 1.10)
+        m0 = max(0.1, fin_voix - 0.1)                              # la lumière ne baisse qu'une fois la chute dite
+        T_CAM = (m0 - 0.1, m0 + 1.1); T_NOIR = (m0 - 0.1, m0 + 0.8); T_MONTE = (1e6, 1e6 + 1)
+        T_COCHE = T_PAN + 0.80; T_DESCEND = (T_PAN - 0.05, T_PAN + 1.20)
         T_PAN_SORT = T_SORT; T_RALLUME = (T_SORT - 0.10, T_SORT + 0.50)
     def cote_a(f):  # image de pP (dans le repère de travail) et sa toile, pour l'image f de la transition
         if vivant is None: return Ac, tA
@@ -291,8 +293,8 @@ def main():
         enc.stdin.write(np.clip(img + 0.5, 0, 255).astype(np.uint8).tobytes())
     enc.stdin.close(); enc.wait()
     # --- son : décor qui monte, pancarte, coche, décor qui descend
-    sons = (f"m.decor_monte({T_MONTE[0]:.2f}, {T_MONTE[1]:.2f}, 0.0, db=-31)\n"
-            f"m.glisse({T_PAN:.2f}, {T_PAN + 0.6:.2f}, 0.0, 0.0, db=-36)\n"
+    sons = ((f"m.decor_monte({T_MONTE[0]:.2f}, {T_MONTE[1]:.2f}, 0.0, db=-31)\n" if not CH else "")
+            + f"m.glisse({T_PAN:.2f}, {T_PAN + 0.6:.2f}, 0.0, 0.0, db=-36)\n"
             f"m.carillon({T_COCHE + 0.1:.2f}, db=-34, pan=0.0)\n"
             f"m.decor_descend({T_DESCEND[0]:.2f}, {T_DESCEND[1]:.2f}, 0.0, db=-31)\n"
             f"m.glisse({T_PAN_SORT:.2f}, {T_PAN_SORT + 0.5:.2f}, 0.0, 0.0, db=-37)\n")
