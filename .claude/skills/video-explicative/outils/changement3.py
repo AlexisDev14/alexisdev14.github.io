@@ -35,6 +35,9 @@ def doux(u):                       # ease-in-out plus étiré que smooth (dépar
     u = min(max(u, 0.0), 1.0); return 0.5 - 0.5 * math.cos(math.pi * u) if u < 1 else 1.0
 
 
+BAS = 0        # px : la toile descend un peu sur le plancher (roues, pieds et ombres partent avec leur décor)
+
+
 def lisser_masque(m, ferme=9, ouvre=5):
     im = Image.fromarray((m * 255).astype(np.uint8))
     im = im.filter(ImageFilter.MaxFilter(ferme)).filter(ImageFilter.MinFilter(ferme))
@@ -60,6 +63,7 @@ def geometrie(Ac, Bc, cov, large):
     # haut : bas du lambrequin (festons)
     centre = egal[:, x0 + 30:x1 - 30].mean(axis=1)
     yv = next((y for y in range(120, 600) if centre[y:y + 6].max() < 0.25), 320)
+    yb += BAS
     cadre = np.ones((H, W), np.float32)
     cadre[:yb, x0:x1] = 0
     haut = egal[:yv + 30, x0:x1].astype(np.float32); cadre[:yv + 30, x0:x1] = haut      # festons du lambrequin
@@ -185,7 +189,15 @@ def main():
         Ac, Bc, large = A, warp(B, s, dx, dy), A
         cov = warp(plein, s, dx, dy) > 250
         cam0, cam1 = (1.0, 0.0, 0.0), (1 / s, -dx / s, -dy / s)
+    global BAS
+    if CH: BAS = 40
     cadre, geo = geometrie(Ac, Bc, cov, large)
+    # contour de scène commun : en cadrage constant, celui du premier changement (décors bien différents) sert aux suivants ;
+    # deux décors qui se ressemblent en haut (deux ciels de nuit) fausseraient la mesure. Supprimer cadre_scene.npz pour remesurer.
+    f_cad = os.path.join(W, 'cadre_scene.npz')
+    if CH and abs(s - 1) < 1e-3:
+        if os.path.exists(f_cad): z_ = np.load(f_cad); cadre, geo = z_['cadre'], tuple(int(v) for v in z_['geo'])
+        else: np.savez_compressed(f_cad, cadre=cadre, geo=np.array(geo))
     x0, x1, yv, yb = geo
     print(f'cadrage ×{s:.3f} ({dx:+.0f}, {dy:+.0f}) écart {e0:.1f} → {e1:.1f} ; décor x {x0}–{x1}, festons {yv}, avant-scène {yb}')
     tA, tB = toile(Ac, cadre, geo), toile(Bc, cadre, geo)
@@ -222,6 +234,7 @@ def main():
         b_ = vivB[min(i_, len(vivB) - 1)] if i_ >= 0 else prelude[max(i_, -KP)]
         bw = warp(b_, s, dx, dy) if s < 1 else b_
         return bw, toile(bw, cadre, geo), b_.astype(np.float32)
+    os.makedirs(os.path.join(W, 'out', f'p{N}'), exist_ok=True)
     enc = subprocess.Popen(['ffmpeg', '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{W_}x{H_}', '-r', '30', '-i', '-',
                             '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '17', '-preset', 'medium', '-movflags', '+faststart',
                             os.path.join(W, 'out', f'p{N}', f'p{N}.mp4')], stdin=subprocess.PIPE)
@@ -247,6 +260,9 @@ def main():
                 scene[sh] *= 1 - k
                 scene[yp:min(hh, yp + 16)] = perche[:min(16, hh - yp)]
         img = fond_cadre.copy()
+        if CH:                                                  # plancher : celui de l'ancien plan, puis celui du nouveau quand il se pose
+            kb = smooth((t - T_DESCEND[1] + 0.25) / 0.25)
+            img[yb:] = Acf[yb:].astype(np.float32) * (1 - kb) + Bcf[yb:].astype(np.float32) * kb
         zone = img[:yb, x0:x1]
         m = cadre[:yb, x0:x1, None]
         zone[:] = zone * m + scene * (1 - m) * l_in
